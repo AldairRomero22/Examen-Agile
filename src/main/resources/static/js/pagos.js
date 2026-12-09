@@ -1,14 +1,12 @@
-// Menú "Pagos": listado de todos los pagos o de un mes (HU-04) con filtros por estado, categoría y búsqueda.
 (async () => {
   await iniciarPagina('pagos');
 
   const ORDEN_ESTADOS = [
-    ['PAGADO', 'Pagado'], ['POR_PAGAR', 'Por pagar'], ['POR_VENCER', 'Por vencer'],
+    ['POR_PAGAR', 'Por pagar'], ['POR_VENCER', 'Por vencer'],
     ['VENCIDO', 'Vencido'],
-    // Solo aparecen si hay pagos en ese estado
     ['EN_VERIFICACION', 'En verificación'], ['OBSERVADO', 'Observado']
   ];
-  const SIEMPRE_VISIBLES = 4;
+  const SIEMPRE_VISIBLES = 3;
 
   const params = new URLSearchParams(window.location.search);
   const modoUrgentes = params.has('urgentes');
@@ -16,9 +14,9 @@
   const filtroCategoria = document.getElementById('filtro-categoria');
   const buscador = document.getElementById('buscar');
   const normal = t => (t || '').toString().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  let todos = [];   // todos los pagos de todos los meses
-  let lista = [];   // los que se ven: todos o los del mes elegido
-  let estadoElegido = params.get('estado') || '';
+  let todos = [];
+  let lista = [];
+  let estadoElegido = params.get('estado') === 'PAGADO' ? '' : (params.get('estado') || '');
 
   if (params.has('registrado')) mostrarAviso('Obligación registrada correctamente', 'ok');
 
@@ -32,7 +30,6 @@
   buscador.addEventListener('input', pintar);
 
   if (modoUrgentes) {
-    // "Ver todos" de las alertas: urgentes de todos los meses
     document.getElementById('titulo-lista').textContent = 'Pagos urgentes';
     document.getElementById('subtitulo-lista').textContent = 'Pagos Vencidos o Por vencer de cualquier mes.';
     document.getElementById('titulo-tabla').textContent = 'Pagos urgentes';
@@ -43,7 +40,6 @@
     lista = r.ok ? await r.json() : [];
     pintar();
   } else {
-    // Pedido del Product Owner: por defecto todos los pagos de todos los meses; el mes es un filtro opcional
     const r = await api('/api/obligaciones?mes=todos');
     if (!r.ok) {
       document.getElementById('cargando').hidden = true;
@@ -51,16 +47,15 @@
       return;
     }
     todos = await r.json();
-    prepararMes(campoMes, params.get('mes') || '', todos);
+    prepararMes(campoMes, params.get('mes') || '', todos.filter(sinPagar));
     campoMes.addEventListener('change', filtrarMes);
     filtrarMes();
   }
 
   function filtrarMes() {
     const mes = campoMes.value;
-    lista = mes ? todos.filter(o => String(o.fechaVencimiento).startsWith(mes)) : todos;
-    document.getElementById('titulo-tabla').textContent = mes ? 'Pagos de ' + nombreMes(mes).toLowerCase() : 'Todos los pagos';
-    document.getElementById('vacio').textContent = mes ? 'No hay pagos con vencimiento en ' + nombreMes(mes).toLowerCase() : 'Aún no hay pagos registrados';
+    lista = pendientesDe(todos, mes);
+    document.getElementById('titulo-tabla').textContent = mes ? 'Pendientes de ' + nombreMes(mes).toLowerCase() : 'Pagos pendientes';
     pintar();
   }
 
@@ -104,7 +99,7 @@
     const vacio = document.getElementById('vacio');
     if (!modoUrgentes) {
       vacio.textContent = lista.length === 0
-        ? (campoMes.value ? 'No hay pagos con vencimiento en ' + nombreMes(campoMes.value).toLowerCase() : 'Aún no hay pagos registrados')
+        ? (campoMes.value ? 'No hay pagos pendientes con vencimiento en ' + nombreMes(campoMes.value).toLowerCase() : 'No tienes pagos pendientes')
         : 'Ningún pago cumple los filtros elegidos';
     }
     vacio.hidden = visibles.length > 0;

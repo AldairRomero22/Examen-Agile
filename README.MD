@@ -30,7 +30,7 @@ Avance por HU:
 | HU-01 Iniciar sesión según mi rol | hecha |
 | HU-02 Gestionar beneficiarios | retirada por el Product Owner: cada pago guarda "a quién se paga" como texto (escrito o leído del documento) |
 | HU-03 Registrar obligación | hecha. Con RUC o DNI obligatorio (módulo 11): un RUC es de una sola empresa y una empresa tiene un solo RUC |
-| HU-04 Panel y pagos | hecha (por defecto todos los pagos de todos los meses; el mes es un filtro opcional) |
+| HU-04 Panel y pagos | hecha (por defecto solo lo pendiente del mes actual y de meses anteriores; los pagados no se muestran; el mes es un filtro opcional y muestra sus pendientes) |
 | HU-05 Alertas de vencimiento | hecha |
 | HU-06 Detalle del pago | hecha (`pago.html`) |
 | HU-07 Subir voucher y leerlo | hecha con Tesseract (`comprobante-subir.html`) |

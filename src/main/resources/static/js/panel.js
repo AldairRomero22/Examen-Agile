@@ -1,19 +1,15 @@
-// HU-04 (resumen de todos los pagos o de un mes: total y tarjetas por estado) + HU-05 (alertas de vencimiento).
-// El listado completo con filtros vive en pagos.js (menú "Pagos").
 (async () => {
   await iniciarPagina('panel');
 
   const ORDEN_ESTADOS = [
-    ['PAGADO', 'Pagado'], ['POR_PAGAR', 'Por pagar'], ['POR_VENCER', 'Por vencer'],
+    ['POR_PAGAR', 'Por pagar'], ['POR_VENCER', 'Por vencer'],
     ['VENCIDO', 'Vencido'],
-    // Solo aparecen si hay pagos en ese estado (llegan con HU-07/08)
     ['EN_VERIFICACION', 'En verificación'], ['OBSERVADO', 'Observado']
   ];
-  const SIEMPRE_VISIBLES = 4;
+  const SIEMPRE_VISIBLES = 3;
 
   const svg = trazos => '<svg viewBox="0 0 24 24" fill="none" stroke="#171918" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + trazos + '</svg>';
   const ICONOS = {
-    PAGADO: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),
     POR_PAGAR: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
     POR_VENCER: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
     VENCIDO: svg('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>'),
@@ -26,17 +22,16 @@
 
   const params = new URLSearchParams(window.location.search);
   const campoMes = document.getElementById('mes');
-  let todos = [];   // todos los pagos de todos los meses
-  let lista = [];   // los que se ven: todos o los del mes elegido
+  let todos = [];
+  let lista = [];
 
   if (params.has('registrado')) mostrarAviso('Obligación registrada correctamente', 'ok');
 
   await cargarAlertas();
   await cargarCuotasPrestamo();
 
-  // Pedido del Product Owner: por defecto se ven todos los pagos (meses anteriores, actual y futuros)
   await cargarTodos();
-  prepararMes(campoMes, params.get('mes') || '', todos);
+  prepararMes(campoMes, params.get('mes') || '', todos.filter(sinPagar));
   campoMes.addEventListener('change', filtrarMes);
   filtrarMes();
 
@@ -123,7 +118,7 @@
 
   function filtrarMes() {
     const mes = campoMes.value;
-    lista = mes ? todos.filter(o => String(o.fechaVencimiento).startsWith(mes)) : todos;
+    lista = pendientesDe(todos, mes);
     pintarResumen();
     document.getElementById('ir-pagos').href = '/pagos.html' + (mes ? '?mes=' + encodeURIComponent(mes) : '');
   }
@@ -132,23 +127,25 @@
   function pintarResumen() {
     const gastos = items => items.length + (items.length === 1 ? ' gasto' : ' gastos');
 
-    // Total del mes con cuánto va pagado
     const centimos = items => Math.round(sumarMontos(items) * 100);
     const totalC = centimos(lista);
-    const pagadoC = centimos(lista.filter(o => o.estado === 'PAGADO'));
-    const pct = totalC > 0 ? Math.round(pagadoC * 100 / totalC) : 0;
+    const vencidoC = centimos(lista.filter(o => o.estado === 'VENCIDO'));
+    const pct = totalC > 0 ? Math.round(vencidoC * 100 / totalC) : 0;
+    const etiquetaTotal = campoMes.value
+      ? 'Pendiente de ' + nombreMes(campoMes.value).toLowerCase()
+      : 'Pendiente hasta ' + nombreMes(hoyIso().slice(0, 7)).toLowerCase();
     document.getElementById('total').innerHTML =
       '<button type="button" class="tarjeta-resumen tarjeta-total" data-estado="">' +
         '<span>' +
-          '<span class="tarjeta-etiqueta">' + (campoMes.value ? 'Total de ' + nombreMes(campoMes.value).toLowerCase() : 'Total de todos los pagos') + '</span><br>' +
+          '<span class="tarjeta-etiqueta">' + etiquetaTotal + '</span><br>' +
           '<span class="tarjeta-monto">' + formatearMonto(sumarMontos(lista)) + '</span><br>' +
           '<span class="tarjeta-cantidad">' + gastos(lista) + '</span>' +
         '</span>' +
         '<span>' +
-          '<span class="progreso-fila"><span>Pagado a la fecha: <strong>' + formatearMonto(pagadoC / 100) + '</strong></span>' +
-          '<span class="progreso-pct">' + pct + '% pagado</span></span>' +
+          '<span class="progreso-fila"><span>Ya vencido: <strong>' + formatearMonto(vencidoC / 100) + '</strong></span>' +
+          '<span class="progreso-pct">' + pct + '% vencido</span></span>' +
           '<span class="progreso-barra"><i style="width:' + pct + '%"></i></span>' +
-          '<span class="progreso-fila"><span>Resta por pagar: <strong>' + formatearMonto((totalC - pagadoC) / 100) + '</strong></span></span>' +
+          '<span class="progreso-fila"><span>Aún sin vencer: <strong>' + formatearMonto((totalC - vencidoC) / 100) + '</strong></span></span>' +
         '</span>' +
       '</button>';
 

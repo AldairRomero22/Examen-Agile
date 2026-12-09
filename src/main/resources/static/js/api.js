@@ -135,12 +135,16 @@ function nombreMes(aaaaMm) {
 
 const MESES_CORTOS = ['Ene.', 'Feb.', 'Mar.', 'Abr.', 'May.', 'Jun.', 'Jul.', 'Ago.', 'Set.', 'Oct.', 'Nov.', 'Dic.'];
 
-/**
- * Calendario para elegir el mes: con año (flechas y lista de años) y los 12 meses del año.
- * Se puede elegir cualquier mes, tenga o no pagos; los meses con pagos llevan un punto.
- * "input" es un campo oculto que guarda 'aaaa-mm' ('' = todos los meses) y avisa con el evento "change".
- * Devuelve el mes elegido ('' = todos).
- */
+function sinPagar(o) { return o.estado !== 'PAGADO'; }
+
+function pendientesDe(todos, mes) {
+  const hasta = hoyIso().slice(0, 7);
+  return todos.filter(o => {
+    const delMes = String(o.fechaVencimiento).slice(0, 7);
+    return sinPagar(o) && (mes ? delMes === mes : delMes <= hasta);
+  });
+}
+
 function prepararMes(input, elegido, pagos) {
   const boton = document.getElementById('mes-boton');
   const texto = document.getElementById('mes-texto');
@@ -155,7 +159,7 @@ function prepararMes(input, elegido, pagos) {
 
   function mostrar() {
     const m = input.value;
-    texto.textContent = m ? nombreMes(m) : 'Todos los meses';
+    texto.textContent = m ? nombreMes(m) : 'Pendientes hasta este mes';
     todosBtn.hidden = !m;
   }
 
@@ -169,7 +173,7 @@ function prepararMes(input, elegido, pagos) {
       const m = anio + '-' + String(i + 1).padStart(2, '0');
       const clases = 'mes-opcion' + (m === input.value ? ' elegido' : '') + (m === hoy ? ' actual' : '') + (conPagos.has(m) ? ' con-pagos' : '');
       meses += '<button type="button" class="' + clases + '" data-mes="' + m + '" aria-pressed="' + (m === input.value) +
-        '" title="' + nombreMes(m) + (conPagos.has(m) ? ' · tiene pagos' : '') + '">' + nombre + '</button>';
+        '" title="' + nombreMes(m) + (conPagos.has(m) ? ' · tiene pendientes' : '') + '">' + nombre + '</button>';
     });
     panel.innerHTML =
       '<div class="mes-cabecera">' +
@@ -179,7 +183,7 @@ function prepararMes(input, elegido, pagos) {
       '</div>' +
       '<div class="mes-grilla">' + meses + '</div>' +
       '<div class="mes-pie">' +
-        '<button type="button" class="mes-accion" data-accion="todos">Todos los meses</button>' +
+        '<button type="button" class="mes-accion" data-accion="todos">Vista inicial</button>' +
         '<button type="button" class="mes-accion" data-accion="actual">Este mes</button>' +
       '</div>';
   }
