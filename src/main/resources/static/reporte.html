@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Castillo · Reporte</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/img/favicon-192.png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+  <header id="barra"></header>
+
+  <main class="contenido">
+    <section class="encabezado-editorial">
+      <div>
+        <span class="etiqueta-seccion"><span class="cuadro">C</span> Castillo · Reporte</span>
+        <h1>Deudas por mes</h1>
+        <p id="subtitulo-reporte">Total de deudas de los últimos 12 meses. Toca un mes para ver su detalle.</p>
+      </div>
+    </section>
+
+    <div class="motivo-almena" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><b></b></div>
+
+    <div id="aviso" class="aviso" hidden></div>
+    <div id="cargando" class="cargando" role="status"><span class="girando" aria-hidden="true"></span>Cargando reporte…</div>
+
+    <div id="contenido-reporte" hidden>
+      <section class="cifras" id="cifras"></section>
+
+      <section class="lista-tarjeta">
+        <div class="lista-cabecera">
+          <h2>Total de deudas por mes</h2>
+          <div class="leyenda">
+            <span><i class="leyenda-color leyenda-pagado"></i>Pagado</span>
+            <span><i class="leyenda-color leyenda-pendiente"></i>Pendiente</span>
+            <span><i class="leyenda-color leyenda-vencido"></i>Vencido</span>
+          </div>
+        </div>
+        <div class="grafico-caja" id="grafico-caja">
+          <div id="grafico"></div>
+          <div class="grafico-nota" id="grafico-nota" role="tooltip" hidden></div>
+        </div>
+      </section>
+
+      <section class="lista-tarjeta detalle-mes" id="detalle" hidden>
+        <div class="lista-cabecera">
+          <h2 id="detalle-titulo"></h2>
+          <div class="detalle-acciones">
+            <span class="lista-contador" id="detalle-contador"></span>
+            <button type="button" class="boton boton-secundario" id="detalle-cerrar">Cerrar detalle</button>
+          </div>
+        </div>
+        <div class="detalle-cifras" id="detalle-cifras"></div>
+        <div class="detalle-categorias" id="detalle-categorias"></div>
+        <div id="detalle-vacio" class="vacio" hidden>No hay deudas con vencimiento en este mes</div>
+        <div class="tabla-envoltorio" id="detalle-envoltorio" hidden>
+          <table class="tabla tabla-movil">
+            <thead>
+              <tr>
+                <th>Concepto</th><th>Categoría</th><th>A quién se paga</th>
+                <th>Vence</th><th class="num">Monto</th><th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="detalle-filas"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/vendor/gsap.min.js"></script>
+  <script src="/js/vendor/ScrollTrigger.min.js"></script>
+  <script src="/js/vendor/lenis.min.js"></script>
+  <script src="/js/animaciones.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/reporte.js"></script>
+</body>
+</html>
