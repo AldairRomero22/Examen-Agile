@@ -873,6 +873,14 @@ html.con-animaciones .contenido { animation: none; }   /* GSAP se encarga de la 
 .grafico-nota span { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .grafico-nota small { opacity: .75; }
 .detalle-mes { margin-top: 22px; scroll-margin-top: 16px; }
+.emergente { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgba(23, 25, 24, .45); }
+.emergente-caja { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 420px; padding: 28px 24px; text-align: center; background: var(--blanco); border: 1px solid var(--carbon); border-radius: 12px; box-shadow: 4px 4px 0 var(--carbon); }
+.emergente-caja h2 { font-family: var(--fuente-titulo); font-size: 1.2rem; color: var(--carbon); }
+.emergente-caja p { color: var(--texto-suave); overflow-wrap: anywhere; }
+.emergente-caja .girando { width: 34px; height: 34px; }
+.emergente-icono { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--carbon); border-radius: 50%; font-size: 1.4rem; font-weight: 700; color: var(--carbon); }
+.emergente-ok { background: var(--estado-pagado); }
+.emergente-error { background: var(--estado-vencido); }
 .detalle-acciones { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .detalle-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px 20px 0; }
 .detalle-cifras .cifra { box-shadow: none; }

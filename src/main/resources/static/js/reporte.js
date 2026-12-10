@@ -178,8 +178,31 @@
     grafico.querySelectorAll('.g-col').forEach(g => g.classList.toggle('activo', g.dataset.mes === m));
     detalle.hidden = false;
     pintarDetalle(resumen.find(x => x.mes === m));
+    document.getElementById('detalle-pdf').href = '/api/reportes/mensual.pdf?mes=' + m;
+    actualizarEnvio();
     history.replaceState(null, '', '/reporte.html?mes=' + m);
     if (desdeUsuario) irA(detalle, -16);
+  }
+
+  function actualizarEnvio() {
+    const x = resumen.find(z => z.mes === elegido);
+    const sinDeudas = !x || x.items.length === 0;
+    enviar.disabled = enviando || sinDeudas;
+    enviar.textContent = enviando ? 'Enviando…' : 'Enviar por correo';
+    enviar.title = sinDeudas ? 'Este mes no tiene deudas: no hay nada que enviar' : '';
+  }
+
+  function emergentePantalla(estado, titulo, texto) {
+    const icono = document.getElementById('emergente-icono');
+    document.getElementById('emergente-titulo').textContent = titulo;
+    document.getElementById('emergente-texto').textContent = texto;
+    document.getElementById('emergente-giro').hidden = estado !== 'cargando';
+    icono.hidden = estado === 'cargando';
+    icono.className = 'emergente-icono emergente-' + estado;
+    icono.textContent = estado === 'ok' ? '✓' : '!';
+    cerrarEmergente.hidden = estado === 'cargando';
+    emergente.hidden = false;
+    if (estado !== 'cargando') cerrarEmergente.focus();
   }
 
   function comparar(x) {
@@ -239,6 +262,37 @@
       fila.addEventListener('keydown', e => { if (e.key === 'Enter') abrir(); });
     });
   }
+
+  const enviar = document.getElementById('detalle-enviar');
+  const emergente = document.getElementById('emergente');
+  const cerrarEmergente = document.getElementById('emergente-cerrar');
+  let enviando = false;
+
+  cerrarEmergente.addEventListener('click', () => { emergente.hidden = true; });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !emergente.hidden && !cerrarEmergente.hidden) emergente.hidden = true;
+  });
+
+  enviar.addEventListener('click', async () => {
+    if (!elegido || enviar.disabled) return;
+    const mesElegido = elegido;
+    enviando = true;
+    actualizarEnvio();
+    emergentePantalla('cargando', 'Enviando correo…', 'Generando el reporte de ' + nombreMes(mesElegido) + ' y enviándolo.');
+    try {
+      const respuesta = await api('/api/reportes/enviar?mes=' + mesElegido, { method: 'POST' });
+      const cuerpo = await respuesta.json().catch(() => ({}));
+      if (respuesta.ok) {
+        emergentePantalla('ok', 'Correo enviado', 'El reporte de ' + nombreMes(mesElegido) + ' se envió a ' + cuerpo.destino + '.');
+      } else {
+        emergentePantalla('error', 'No se pudo enviar', cuerpo.mensaje || 'Intenta de nuevo en unos minutos.');
+      }
+    } catch (e) {
+      emergentePantalla('error', 'No se pudo enviar', 'Revisa tu conexión e intenta de nuevo.');
+    }
+    enviando = false;
+    actualizarEnvio();
+  });
 
   document.getElementById('detalle-cerrar').addEventListener('click', () => {
     elegido = '';

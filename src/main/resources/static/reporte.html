@@ -53,6 +53,8 @@
           <h2 id="detalle-titulo"></h2>
           <div class="detalle-acciones">
             <span class="lista-contador" id="detalle-contador"></span>
+            <a class="boton boton-secundario" id="detalle-pdf" href="#">Descargar PDF</a>
+            <button type="button" class="boton boton-primario" id="detalle-enviar">Enviar por correo</button>
             <button type="button" class="boton boton-secundario" id="detalle-cerrar">Cerrar detalle</button>
           </div>
         </div>
@@ -73,6 +75,16 @@
       </section>
     </div>
   </main>
+
+  <div class="emergente" id="emergente" hidden>
+    <div class="emergente-caja" role="alertdialog" aria-modal="true" aria-labelledby="emergente-titulo" aria-describedby="emergente-texto">
+      <span class="girando" id="emergente-giro" aria-hidden="true"></span>
+      <span class="emergente-icono" id="emergente-icono" aria-hidden="true" hidden></span>
+      <h2 id="emergente-titulo"></h2>
+      <p id="emergente-texto"></p>
+      <button type="button" class="boton boton-primario" id="emergente-cerrar" hidden>Aceptar</button>
+    </div>
+  </div>
 
   <script src="/js/vendor/gsap.min.js"></script>
   <script src="/js/vendor/ScrollTrigger.min.js"></script>

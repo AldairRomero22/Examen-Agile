@@ -38,6 +38,7 @@ public class SecurityConfig {
                         "/api/prestamos/**").hasRole("ASISTENTE")
                 .requestMatchers("/obligacion-nueva.html", "/comprobante-subir.html", "/prestamo-nuevo.html").hasRole("ASISTENTE")
                 .requestMatchers("/reporte.html").hasRole("GERENTE")
+                .requestMatchers("/api/reportes/**").hasRole("GERENTE")
                 .anyRequest().authenticated())
             .formLogin(form -> form
                 .loginPage("/login.html")
