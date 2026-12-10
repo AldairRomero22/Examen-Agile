@@ -44,6 +44,7 @@ async function iniciarPagina(activa) {
         '<span class="avatar" id="usuario-inicial"></span>' +
         '<div class="usuario-datos"><span id="usuario-correo"></span><span id="usuario-rol" class="insignia"></span></div>' +
       '</div>' +
+      '<button type="button" class="boton boton-secundario" id="boton-avisos" hidden>Activar avisos</button>' +
       '<button type="button" class="boton boton-secundario" id="boton-salir">Cerrar sesión</button>' +
     '</div>' +
     '</div>';
@@ -90,5 +91,124 @@ async function iniciarPagina(activa) {
       }
     }).catch(() => {});
   }
+  iniciarAvisos();
   return yo;
+}
+
+function iniciarAvisos() {
+  const boton = document.getElementById('boton-avisos');
+  if (!boton || !('Notification' in window) || !('serviceWorker' in navigator)) return;
+  const CLAVE = 'castillo_avisos';
+  const CADA_MS = 5 * 60 * 1000;
+  let registro = null;
+  let remoto = false;
+
+  function vistos() {
+    try {
+      const guardado = JSON.parse(localStorage.getItem(CLAVE) || '{}');
+      return guardado.fecha === hoyIso() ? guardado.ids : [];
+    } catch (e) { return []; }
+  }
+
+  function recordar(ids) {
+    try { localStorage.setItem(CLAVE, JSON.stringify({ fecha: hoyIso(), ids })); } catch (e) { return; }
+  }
+
+  function pintar() {
+    boton.hidden = false;
+    if (Notification.permission === 'granted') {
+      boton.textContent = 'Avisos activados';
+      boton.disabled = true;
+    } else if (Notification.permission === 'denied') {
+      boton.textContent = 'Avisos bloqueados';
+      boton.disabled = true;
+      boton.title = 'Act\u00edvalos desde los permisos del navegador';
+    } else {
+      boton.textContent = 'Activar avisos';
+      boton.disabled = false;
+    }
+  }
+
+  function aBytes(base64Url) {
+    const relleno = '='.repeat((4 - base64Url.length % 4) % 4);
+    const binario = atob((base64Url + relleno).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(binario, c => c.charCodeAt(0));
+  }
+
+  function mismaClave(suscripcion, bytes) {
+    const actual = new Uint8Array((suscripcion.options && suscripcion.options.applicationServerKey) || []);
+    return actual.length === bytes.length && actual.every((v, i) => v === bytes[i]);
+  }
+
+  async function suscribirPush() {
+    if (!registro || !('PushManager' in window)) return false;
+    try {
+      const rc = await api('/api/avisos/clave');
+      if (!rc.ok) return false;
+      const bytes = aBytes((await rc.json()).publica);
+      let suscripcion = await registro.pushManager.getSubscription();
+      if (suscripcion && !mismaClave(suscripcion, bytes)) {
+        await suscripcion.unsubscribe();
+        suscripcion = null;
+      }
+      if (!suscripcion) {
+        suscripcion = await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+      }
+      const r = await api('/api/avisos/suscribir', { method: 'POST', body: JSON.stringify(suscripcion.toJSON()) });
+      return r.ok;
+    } catch (e) { return false; }
+  }
+
+  async function revisar() {
+    if (remoto || Notification.permission !== 'granted' || !registro) return;
+    let lista;
+    try {
+      const r = await api('/api/obligaciones/urgentes');
+      if (!r.ok) return;
+      lista = await r.json();
+    } catch (e) { return; }
+    const ya = vistos();
+    const nuevas = lista.filter(o => o.diasParaVencer === 0 && o.estado !== 'PAGADO' && !ya.includes(o.id));
+    if (nuevas.length === 0) return;
+    if (nuevas.length <= 3) {
+      for (const o of nuevas) {
+        await registro.showNotification('Hoy vence una deuda', {
+          body: o.concepto + ' - ' + o.beneficiario + ' - ' + formatearMonto(o.monto),
+          tag: 'castillo-' + o.id,
+          icon: '/img/favicon-192.png',
+          data: { url: '/pagos.html' }
+        });
+      }
+    } else {
+      await registro.showNotification('Hoy vencen ' + nuevas.length + ' deudas', {
+        body: 'Total ' + formatearMonto(sumarMontos(nuevas)),
+        tag: 'castillo-resumen',
+        icon: '/img/favicon-192.png',
+        data: { url: '/pagos.html' }
+      });
+    }
+    recordar(ya.concat(nuevas.map(o => o.id)));
+  }
+
+  async function activar() {
+    remoto = await suscribirPush();
+    revisar();
+  }
+
+  boton.addEventListener('click', async () => {
+    await Notification.requestPermission();
+    pintar();
+    if (Notification.permission === 'granted') {
+      mostrarAviso('Avisos activados: te avisaremos cuando una deuda venza hoy', 'ok');
+      activar();
+    }
+  });
+
+  navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(async r => {
+    registro = r;
+    if (Notification.permission === 'granted') await activar();
+    setInterval(revisar, CADA_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) revisar(); });
+  }).catch(() => {});
+  pintar();
 }

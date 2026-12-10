@@ -32,7 +32,7 @@ public class SecurityConfig {
 
         http
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/login.html", "/css/**", "/js/**", "/img/**", "/favicon.ico", "/error").permitAll()
+                .requestMatchers("/login.html", "/css/**", "/js/**", "/img/**", "/favicon.ico", "/error", "/api/salud").permitAll()
                 // HU-01 criterio 3: solo el asistente crea o modifica; el gerente solo consulta.
                 .requestMatchers(HttpMethod.POST, "/api/obligaciones/**", "/api/comprobantes/**", "/api/documentos/**",
                         "/api/prestamos/**").hasRole("ASISTENTE")
