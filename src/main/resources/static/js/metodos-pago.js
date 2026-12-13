@@ -1,0 +1,197 @@
+(async () => {
+  const yo = await iniciarPagina('metodos-pago');
+  if (yo.rol !== 'GERENTE') {
+    window.location.href = '/acceso-denegado.html';
+    return;
+  }
+
+  const el = id => document.getElementById(id);
+  const CAMPOS = ['alias', 'nombres', 'apellidos', 'correo', 'telefono', 'direccion', 'numero', 'vencimiento', 'cvv'];
+  let config = { proveedor: 'simulado', clavePublica: '' };
+  let guardando = false;
+
+  const rc = await api('/api/metodos-pago/config');
+  if (rc.ok) config = await rc.json();
+  const modo = el('modo-pasarela');
+  modo.className = 'aviso ' + (config.proveedor === 'culqi' ? 'aviso-ok' : 'aviso-info');
+  modo.textContent = config.proveedor === 'culqi'
+    ? 'Cobros reales con Culqi: los pagos se cargan de verdad a la tarjeta registrada.'
+    : 'Modo simulado: no se cobra a ninguna tarjeta. Configura las llaves de Culqi para cobrar de verdad.';
+  modo.hidden = false;
+
+  function luhn(numero) {
+    let suma = 0;
+    let doble = false;
+    for (let i = numero.length - 1; i >= 0; i--) {
+      let d = Number(numero[i]);
+      if (doble) {
+        d *= 2;
+        if (d > 9) d -= 9;
+      }
+      suma += d;
+      doble = !doble;
+    }
+    return suma % 10 === 0;
+  }
+
+  function marcaPor(numero) {
+    if (/^4/.test(numero)) return 'Visa';
+    if (/^(5[1-5]|2[2-7])/.test(numero)) return 'Mastercard';
+    if (/^3[47]/.test(numero)) return 'Amex';
+    if (/^3(0[0-5]|[68])/.test(numero)) return 'Diners';
+    return 'Tarjeta';
+  }
+
+  function leer() {
+    const v = id => el(id).value.trim();
+    const numero = v('numero').replace(/\D/g, '');
+    const venc = v('vencimiento').match(/^(\d{1,2})\s*\/\s*(\d{2}|\d{4})$/);
+    return {
+      alias: v('alias'), nombres: v('nombres'), apellidos: v('apellidos'), correo: v('correo'),
+      telefono: v('telefono'), direccion: v('direccion'), numero, cvv: v('cvv'),
+      mes: venc ? venc[1].padStart(2, '0') : '',
+      anio: venc ? (venc[2].length === 2 ? '20' + venc[2] : venc[2]) : ''
+    };
+  }
+
+  function validar(d) {
+    const e = {};
+    if (d.alias.length < 2) e.alias = 'Escribe un alias de 2 a 60 caracteres';
+    if (d.nombres.length < 2) e.nombres = 'Escribe los nombres del titular';
+    if (d.apellidos.length < 2) e.apellidos = 'Escribe los apellidos del titular';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)) e.correo = 'Escribe un correo válido';
+    if (!/^\d{7,15}$/.test(d.telefono)) e.telefono = 'Solo números, de 7 a 15 dígitos';
+    if (d.direccion.length < 5) e.direccion = 'Escribe la dirección del titular';
+    if (d.numero.length < 13 || d.numero.length > 19 || !luhn(d.numero)) e.numero = 'El número de tarjeta no es válido';
+    const mes = Number(d.mes);
+    const ahora = new Date();
+    const vence = new Date(Number(d.anio), mes, 1);
+    if (!d.mes || mes < 1 || mes > 12 || vence <= new Date(ahora.getFullYear(), ahora.getMonth(), 1)) {
+      e.vencimiento = 'Escribe un vencimiento vigente, por ejemplo 08/29';
+    }
+    if (!/^\d{3,4}$/.test(d.cvv)) e.cvv = 'Debe tener 3 o 4 dígitos';
+    return e;
+  }
+
+  function mostrarErrores(errores) {
+    CAMPOS.forEach(c => marcarError(c, errores[c] || ''));
+  }
+
+  async function tokenizar(d) {
+    if (config.proveedor !== 'culqi') {
+      return { tokenId: 'sim_' + Date.now(), ultimos4: d.numero.slice(-4), marca: marcaPor(d.numero), tipo: 'Tarjeta' };
+    }
+    let respuesta;
+    try {
+      respuesta = await fetch('https://secure.culqi.com/v2/tokens', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + config.clavePublica },
+        body: JSON.stringify({
+          card_number: d.numero, cvv: d.cvv, expiration_month: d.mes, expiration_year: d.anio, email: d.correo
+        })
+      });
+    } catch (e) {
+      throw new Error('No se pudo conectar con Culqi. Revisa tu conexión');
+    }
+    const token = await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok || !token.id) {
+      throw new Error(token.user_message || token.merchant_message || 'Culqi no aceptó la tarjeta');
+    }
+    return {
+      tokenId: token.id,
+      ultimos4: token.last_four || d.numero.slice(-4),
+      marca: (token.iin && token.iin.card_brand) || marcaPor(d.numero),
+      tipo: (token.iin && token.iin.card_type) || 'Tarjeta'
+    };
+  }
+
+  async function guardar() {
+    if (guardando) return;
+    const d = leer();
+    const errores = validar(d);
+    mostrarErrores(errores);
+    if (Object.keys(errores).length) {
+      mostrarAviso('Revisa los campos marcados', 'error');
+      return;
+    }
+    guardando = true;
+    el('guardar').disabled = true;
+    mostrarAviso('Registrando la tarjeta…', 'info');
+    try {
+      const t = await tokenizar(d);
+      const r = await api('/api/metodos-pago', {
+        method: 'POST',
+        body: JSON.stringify({
+          alias: d.alias, tokenId: t.tokenId, nombres: d.nombres, apellidos: d.apellidos, correo: d.correo,
+          telefono: d.telefono, direccion: d.direccion, ultimos4: t.ultimos4, marca: t.marca, tipo: t.tipo
+        })
+      });
+      const cuerpo = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        if (cuerpo.errores) mostrarErrores(cuerpo.errores);
+        mostrarAviso(cuerpo.mensaje || 'No se pudo registrar la tarjeta', 'error');
+        return;
+      }
+      el('formulario').reset();
+      mostrarErrores({});
+      mostrarAviso('Tarjeta registrada', 'ok');
+      await cargar();
+    } catch (e) {
+      mostrarAviso(e.message || 'No se pudo registrar la tarjeta', 'error');
+    } finally {
+      guardando = false;
+      el('guardar').disabled = false;
+    }
+  }
+
+  async function cargar() {
+    const r = await api('/api/metodos-pago');
+    if (!r.ok) {
+      mostrarAviso('No se pudieron cargar las tarjetas', 'error');
+      return;
+    }
+    const lista = await r.json();
+    el('contador').textContent = lista.length === 1 ? '1 tarjeta' : lista.length + ' tarjetas';
+    el('vacio').hidden = lista.length > 0;
+    el('envoltorio').hidden = lista.length === 0;
+    el('filas').innerHTML = lista.map(m =>
+      '<tr>' +
+        '<td data-label="Alias">' + esc(m.alias) + '</td>' +
+        '<td data-label="Tarjeta">' + esc(m.marca) + ' •••• ' + esc(m.ultimos4) + '</td>' +
+        '<td data-label="Tipo">' + esc(m.tipo) + '</td>' +
+        '<td data-label="Estado">' + (m.predeterminado ? '<span class="insignia">Predeterminada</span>' : '—') + '</td>' +
+        '<td data-label="Acciones">' +
+          (m.predeterminado ? '' : '<button type="button" class="boton boton-secundario boton-chico" data-accion="predeterminado" data-id="' + m.id + '">Usar por defecto</button> ') +
+          '<button type="button" class="boton boton-secundario boton-chico" data-accion="desactivar" data-id="' + m.id + '">Desactivar</button>' +
+        '</td>' +
+      '</tr>').join('');
+  }
+
+  el('filas').addEventListener('click', async e => {
+    const boton = e.target.closest('button[data-accion]');
+    if (!boton) return;
+    const id = boton.dataset.id;
+    if (boton.dataset.accion === 'desactivar' && !window.confirm('¿Desactivar esta tarjeta? Ya no se podrá usar para pagar.')) return;
+    boton.disabled = true;
+    const r = await api('/api/metodos-pago/' + id + '/' + boton.dataset.accion, { method: 'POST' });
+    if (!r.ok) {
+      const cuerpo = await r.json().catch(() => ({}));
+      mostrarAviso(cuerpo.mensaje || 'No se pudo completar la acción', 'error');
+      boton.disabled = false;
+      return;
+    }
+    mostrarAviso(boton.dataset.accion === 'desactivar' ? 'Tarjeta desactivada' : 'Tarjeta predeterminada actualizada', 'ok');
+    await cargar();
+  });
+
+  el('formulario').addEventListener('submit', e => {
+    e.preventDefault();
+    guardar();
+  });
+  el('numero').addEventListener('input', () => {
+    const digitos = el('numero').value.replace(/\D/g, '').slice(0, 19);
+    el('numero').value = digitos.replace(/(.{4})/g, '$1 ').trim();
+  });
+
+  await cargar();
+})();

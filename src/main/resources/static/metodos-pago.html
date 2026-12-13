@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Castillo · Tarjeta de pago</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/img/favicon-192.png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+  <header id="barra"></header>
+
+  <main class="contenido">
+    <section class="encabezado-editorial">
+      <div>
+        <span class="etiqueta-seccion"><span class="cuadro">C</span> Castillo · Tarjeta de pago</span>
+        <h1>Tarjeta de pago</h1>
+        <p>La tarjeta predeterminada se cobra con el botón Pagar ahora de las deudas de proveedores. El número completo y el código de seguridad no se guardan en el sistema.</p>
+      </div>
+    </section>
+
+    <div class="motivo-almena" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><b></b></div>
+
+    <div id="aviso" class="aviso" hidden></div>
+    <div id="modo-pasarela" class="aviso aviso-info" hidden></div>
+
+    <section class="lista-tarjeta">
+      <div class="lista-cabecera">
+        <h2>Tarjetas registradas</h2>
+        <span class="lista-contador" id="contador"></span>
+      </div>
+      <div id="vacio" class="vacio" hidden>Aún no hay tarjetas registradas. Agrega la primera con el formulario de abajo.</div>
+      <div class="tabla-envoltorio" id="envoltorio" hidden>
+        <table class="tabla tabla-movil">
+          <thead>
+            <tr><th>Alias</th><th>Tarjeta</th><th>Tipo</th><th>Estado</th><th>Acciones</th></tr>
+          </thead>
+          <tbody id="filas"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <form id="formulario" class="formulario" novalidate>
+      <div class="modulo-cabecera">
+        <div>
+          <span class="etiqueta-seccion">Nueva tarjeta</span>
+          <h2>Registrar una tarjeta</h2>
+        </div>
+      </div>
+
+      <label for="alias">Alias *</label>
+      <input id="alias" type="text" maxlength="60" autocomplete="off" placeholder="Por ejemplo Tarjeta de la empresa">
+      <small class="error-campo" id="error-alias" hidden></small>
+
+      <label for="nombres">Nombres del titular *</label>
+      <input id="nombres" type="text" maxlength="60" autocomplete="off">
+      <small class="error-campo" id="error-nombres" hidden></small>
+
+      <label for="apellidos">Apellidos del titular *</label>
+      <input id="apellidos" type="text" maxlength="60" autocomplete="off">
+      <small class="error-campo" id="error-apellidos" hidden></small>
+
+      <label for="correo">Correo del titular *</label>
+      <input id="correo" type="email" maxlength="120" autocomplete="off">
+      <small class="error-campo" id="error-correo" hidden></small>
+
+      <label for="telefono">Celular del titular *</label>
+      <input id="telefono" type="text" inputmode="numeric" maxlength="15" autocomplete="off">
+      <small class="error-campo" id="error-telefono" hidden></small>
+
+      <label for="direccion">Dirección del titular *</label>
+      <input id="direccion" type="text" maxlength="100" autocomplete="off">
+      <small class="error-campo" id="error-direccion" hidden></small>
+
+      <label for="numero">Número de tarjeta *</label>
+      <input id="numero" type="text" inputmode="numeric" maxlength="23" autocomplete="off" placeholder="0000 0000 0000 0000">
+      <small class="error-campo" id="error-numero" hidden></small>
+
+      <label for="vencimiento">Vencimiento (MM/AA) *</label>
+      <input id="vencimiento" type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="MM/AA">
+      <small class="error-campo" id="error-vencimiento" hidden></small>
+
+      <label for="cvv">Código de seguridad (CVV) *</label>
+      <input id="cvv" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <small class="error-campo" id="error-cvv" hidden></small>
+      <small class="ayuda">El CVV se usa solo ahora para registrar la tarjeta. Después los cobros se hacen sin pedirlo.</small>
+
+      <div class="acciones">
+        <button type="submit" class="boton boton-primario" id="guardar">Registrar tarjeta</button>
+      </div>
+    </form>
+  </main>
+
+  <script src="/js/vendor/gsap.min.js"></script>
+  <script src="/js/vendor/ScrollTrigger.min.js"></script>
+  <script src="/js/vendor/lenis.min.js"></script>
+  <script src="/js/animaciones.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/metodos-pago.js"></script>
+</body>
+</html>
