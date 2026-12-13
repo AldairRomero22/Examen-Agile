@@ -61,6 +61,18 @@
 
         <!-- Columna derecha: acciones según el rol -->
         <div class="pago-derecha">
+          <div class="expediente" id="caja-tarjeta" hidden>
+            <div class="expediente-cabecera"><span>Pago con tarjeta</span></div>
+            <div class="expediente-cuerpo">
+              <dl>
+                <div><dt>Tarjeta</dt><dd id="tarjeta-datos"></dd></div>
+                <div><dt>Cargo</dt><dd id="tarjeta-cargo"></dd></div>
+                <div><dt>Proveedor</dt><dd id="tarjeta-proveedor"></dd></div>
+                <div><dt>Datos bancarios del proveedor</dt><dd id="tarjeta-destino"></dd></div>
+              </dl>
+            </div>
+          </div>
+
           <!-- HU-09: resumen de la verificación y acceso al comprobante (PAGADO / OBSERVADO, ambos roles) -->
           <div id="caja-verificacion" class="caja-verificacion" hidden>
             <div id="verif-insignia"></div>
@@ -69,6 +81,9 @@
           </div>
 
           <div class="acciones-pago">
+            <div class="accion-con-ayuda">
+              <button type="button" class="boton boton-turquesa" id="pagar-ahora" hidden>Pagar ahora con tarjeta</button>
+            </div>
             <!-- Asistente: subir comprobante (HU-07) -->
             <div class="solo-asistente accion-con-ayuda">
               <button type="button" class="boton boton-primario" id="subir">Subir comprobante</button>

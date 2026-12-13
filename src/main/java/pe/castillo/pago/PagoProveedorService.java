@@ -1,0 +1,167 @@
+package pe.castillo.pago;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import pe.castillo.config.Fechas;
+import pe.castillo.config.NegocioException;
+import pe.castillo.obligacion.Obligacion;
+import pe.castillo.obligacion.ObligacionRepository;
+
+@Service
+public class PagoProveedorService {
+
+    private static final Logger log = LoggerFactory.getLogger(PagoProveedorService.class);
+    private static final String CATEGORIA = "Proveedores";
+    private static final List<String> PAGABLES = List.of("PENDIENTE", "OBSERVADO");
+
+    private final ObligacionRepository obligaciones;
+    private final MetodoPagoRepository metodos;
+    private final ProveedorRepository proveedores;
+    private final PagoTarjetaRepository pagos;
+    private final PasarelaPago pasarela;
+    private final TransactionTemplate transaccion;
+
+    public PagoProveedorService(ObligacionRepository obligaciones, MetodoPagoRepository metodos,
+                                ProveedorRepository proveedores, PagoTarjetaRepository pagos,
+                                PasarelaPago pasarela, PlatformTransactionManager gestor) {
+        this.obligaciones = obligaciones;
+        this.metodos = metodos;
+        this.proveedores = proveedores;
+        this.pagos = pagos;
+        this.pasarela = pasarela;
+        this.transaccion = new TransactionTemplate(gestor);
+    }
+
+    public Previa previa(Long obligacionId) {
+        Contexto c = contexto(obligacionId);
+        return new Previa(c.obligacion().getId(), c.obligacion().getMonto(), etiquetaTarjeta(c.metodo()),
+                c.proveedor().getNombre(), c.proveedor().getBanco(), enmascarar(c.proveedor().getCci()),
+                pasarela.nombre());
+    }
+
+    public Vista pagar(Long obligacionId, Long usuarioId) {
+        Contexto c = contexto(obligacionId);
+        Obligacion deuda = c.obligacion();
+
+        PagoTarjeta registro;
+        try {
+            registro = pagos.saveAndFlush(new PagoTarjeta(deuda.getId(), c.metodo().getId(), deuda.getMonto(),
+                    c.proveedor().getNombre(), c.proveedor().getDocumento(), c.proveedor().getBanco(),
+                    c.proveedor().getCci(), usuarioId));
+        } catch (DataIntegrityViolationException e) {
+            throw new NegocioException(HttpStatus.CONFLICT, "Este pago ya se está procesando o ya fue pagado");
+        }
+
+        PasarelaPago.Cargo cargo;
+        try {
+            cargo = pasarela.cobrar(c.metodo().getReferencia(), c.metodo().getCorreo(), deuda.getMonto(),
+                    "Castillo - " + deuda.getConcepto(), "pago-" + registro.getId());
+        } catch (NegocioException e) {
+            if (e.getEstado() != HttpStatus.GATEWAY_TIMEOUT) {
+                registro.rechazar(e.getMessage());
+                pagos.save(registro);
+            }
+            throw e;
+        }
+
+        if (!cargo.aprobado()) {
+            registro.rechazar(cargo.mensaje());
+            pagos.save(registro);
+            throw new NegocioException(HttpStatus.UNPROCESSABLE_ENTITY, "El cobro fue rechazado: " + cargo.mensaje());
+        }
+
+        registro.aprobar(cargo.id());
+        try {
+            transaccion.executeWithoutResult(estado -> {
+                pagos.save(registro);
+                Obligacion fresca = obligaciones.findByIdAndActivoTrue(obligacionId).orElseThrow();
+                fresca.marcarPagado("AUTOMATICA", OffsetDateTime.now(Fechas.LIMA));
+                obligaciones.save(fresca);
+            });
+        } catch (RuntimeException e) {
+            log.error("Se cobró el cargo {} pero no se pudo registrar el pago de la obligación {}", cargo.id(), obligacionId, e);
+            throw new NegocioException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "El cobro se realizó (cargo " + cargo.id() + ") pero no se pudo registrar. Avisa al administrador antes de reintentar");
+        }
+        return Vista.de(registro, etiquetaTarjeta(c.metodo()));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Vista> consultar(Long obligacionId) {
+        return pagos.findFirstByObligacionIdAndEstadoOrderByIdDesc(obligacionId, "APROBADO")
+                .map(p -> Vista.de(p, metodos.findById(p.getMetodoPagoId()).map(PagoProveedorService::etiquetaTarjeta).orElse("—")));
+    }
+
+    @Transactional
+    public Vista marcarAbonado(Long pagoId) {
+        PagoTarjeta pago = pagos.findById(pagoId)
+                .filter(p -> "APROBADO".equals(p.getEstado()))
+                .orElseThrow(() -> new NegocioException(HttpStatus.NOT_FOUND, "Pago no encontrado"));
+        pago.marcarAbonado();
+        pagos.save(pago);
+        return Vista.de(pago, metodos.findById(pago.getMetodoPagoId()).map(PagoProveedorService::etiquetaTarjeta).orElse("—"));
+    }
+
+    private Contexto contexto(Long obligacionId) {
+        Obligacion o = obligaciones.findByIdAndActivoTrue(obligacionId)
+                .orElseThrow(() -> new NegocioException(HttpStatus.NOT_FOUND, "Pago no encontrado"));
+        if (!CATEGORIA.equalsIgnoreCase(o.getCategoria().getNombre())) {
+            throw new NegocioException(HttpStatus.CONFLICT, "Solo las deudas de proveedores se pagan con tarjeta");
+        }
+        if ("PAGADO".equals(o.getEstadoPago())) {
+            throw new NegocioException(HttpStatus.CONFLICT, "Este pago ya está pagado");
+        }
+        if (o.isEnEspera()) {
+            throw new NegocioException(HttpStatus.CONFLICT, "Este pago está en espera");
+        }
+        if (!PAGABLES.contains(o.getEstadoPago())) {
+            throw new NegocioException(HttpStatus.CONFLICT, "Este pago ya se está verificando");
+        }
+        MetodoPago metodo = metodos.findFirstByActivoTrueAndPredeterminadoTrue()
+                .orElseThrow(() -> new NegocioException(HttpStatus.CONFLICT,
+                        "El gerente aún no registró una tarjeta de pago"));
+        String documento = o.getBeneficiarioDocumento();
+        Proveedor proveedor = documento == null ? null : proveedores.findByDocumentoAndActivoTrue(documento).orElse(null);
+        if (proveedor == null) {
+            throw new NegocioException(HttpStatus.CONFLICT, "«" + o.getBeneficiarioNombre()
+                    + "» no tiene cuenta bancaria registrada. El gerente debe agregarlo en Proveedores");
+        }
+        return new Contexto(o, metodo, proveedor);
+    }
+
+    private static String etiquetaTarjeta(MetodoPago m) {
+        return m.getMarca() + " •••• " + m.getUltimos4();
+    }
+
+    private static String enmascarar(String cci) {
+        return "•••• " + cci.substring(cci.length() - 4);
+    }
+
+    private record Contexto(Obligacion obligacion, MetodoPago metodo, Proveedor proveedor) { }
+
+    public record Previa(Long obligacionId, BigDecimal monto, String tarjeta, String proveedor, String banco,
+                         String cci, String pasarela) { }
+
+    public record Vista(Long id, Long obligacionId, BigDecimal monto, String cargo, String tarjeta, String proveedor,
+                        String documento, String banco, String cci, String abono, String abonoEtiqueta,
+                        OffsetDateTime creadoEn) {
+
+        static Vista de(PagoTarjeta p, String tarjeta) {
+            return new Vista(p.getId(), p.getObligacionId(), p.getMonto(), p.getCargoRef(), tarjeta,
+                    p.getDestinoNombre(), p.getDestinoDocumento(), p.getDestinoBanco(), p.getDestinoCci(),
+                    p.getAbono(), "ABONADO".equals(p.getAbono()) ? "Abonado" : "Por abonar", p.getCreadoEn());
+        }
+    }
+}

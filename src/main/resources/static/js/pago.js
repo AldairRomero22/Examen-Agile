@@ -34,6 +34,39 @@
   }
 
   // Constancia en PDF (ambos roles): incluye el comprobante y su verificación si el pago ya tiene uno
+  el('pagar-ahora').addEventListener('click', async () => {
+    const boton = el('pagar-ahora');
+    boton.disabled = true;
+    try {
+      const rp = await api('/api/pagos-proveedor/' + p.id + '/previa');
+      const previa = await rp.json().catch(() => ({}));
+      if (!rp.ok) {
+        mostrarAviso(previa.mensaje || 'No se puede pagar con tarjeta este pago', 'error');
+        return;
+      }
+      const aviso = previa.pasarela === 'culqi' ? 'Este cobro es real.' : 'Este cobro es simulado: no se carga a ninguna tarjeta.';
+      const texto = 'Se cobrará ' + formatearMonto(previa.monto) + ' a la tarjeta ' + previa.tarjeta +
+        ' y se pagará a ' + previa.proveedor + ' (' + previa.banco + ' ' + previa.cci + ').\n' + aviso + '\n\n¿Continuar?';
+      if (!window.confirm(texto)) return;
+      mostrarAviso('Procesando el pago…', 'info');
+      const r = await api('/api/pagos-proveedor/' + p.id, { method: 'POST' });
+      const cuerpo = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        mostrarAviso(cuerpo.mensaje || 'No se pudo completar el pago', 'error');
+        return;
+      }
+      mostrarAviso('Pago realizado con tarjeta', 'ok');
+      const rd = await api('/api/obligaciones/' + p.id);
+      if (rd.ok) p = await rd.json();
+      pintar();
+      await pintarVerificacion();
+    } catch (err) {
+      mostrarAviso('No se pudo completar el pago. Revisa tu conexión', 'error');
+    } finally {
+      boton.disabled = false;
+    }
+  });
+
   el('constancia').addEventListener('click', async () => {
     const boton = el('constancia');
     boton.disabled = true;
@@ -69,6 +102,8 @@
       el('caja-observacion').hidden = false;
     }
 
+    el('pagar-ahora').hidden = !(p.categoria === 'Proveedores' && ['POR_PAGAR', 'POR_VENCER', 'VENCIDO', 'OBSERVADO'].includes(p.estado));
+
     if (!esGerente) {
       el('subir').hidden = p.estado === 'PAGADO' || p.estado === 'EN_VERIFICACION';
       el('subir').textContent = p.estado === 'OBSERVADO' ? 'Subir otro comprobante' : 'Subir comprobante';
@@ -79,10 +114,28 @@
   }
 
   // HU-09: en pagos Pagado u Observado se muestra la verificación y el enlace "Ver comprobante"
+  function pintarTarjeta(t) {
+    el('tarjeta-datos').textContent = t.tarjeta;
+    el('tarjeta-cargo').textContent = t.cargo || '—';
+    el('tarjeta-proveedor').textContent = t.proveedor;
+    el('tarjeta-destino').textContent = t.banco + ' · CCI ' + t.cci;
+    el('caja-tarjeta').hidden = false;
+  }
+
   async function pintarVerificacion() {
     const tiene = p.estado === 'PAGADO' || p.estado === 'OBSERVADO';
     el('caja-verificacion').hidden = !tiene;
+    el('caja-tarjeta').hidden = true;
     if (!tiene) return;
+    try {
+      const rt = await api('/api/pagos-proveedor/' + p.id);
+      if (rt.status === 200) {
+        pintarTarjeta(await rt.json());
+        el('caja-verificacion').hidden = true;
+        return;
+      }
+    } catch (err) {
+    }
     el('ver-comprobante').href = '/comprobante-ver.html?id=' + p.id;
     try {
       const resp = await api('/api/obligaciones/' + p.id + '/comprobante');
