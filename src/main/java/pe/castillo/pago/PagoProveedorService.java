@@ -31,16 +31,19 @@ public class PagoProveedorService {
     private final ProveedorRepository proveedores;
     private final PagoTarjetaRepository pagos;
     private final PasarelaPago pasarela;
+    private final MercadoPagoService mercadoPago;
     private final TransactionTemplate transaccion;
 
     public PagoProveedorService(ObligacionRepository obligaciones, MetodoPagoRepository metodos,
                                 ProveedorRepository proveedores, PagoTarjetaRepository pagos,
-                                PasarelaPago pasarela, PlatformTransactionManager gestor) {
+                                PasarelaPago pasarela, MercadoPagoService mercadoPago,
+                                PlatformTransactionManager gestor) {
         this.obligaciones = obligaciones;
         this.metodos = metodos;
         this.proveedores = proveedores;
         this.pagos = pagos;
         this.pasarela = pasarela;
+        this.mercadoPago = mercadoPago;
         this.transaccion = new TransactionTemplate(gestor);
     }
 
@@ -48,7 +51,7 @@ public class PagoProveedorService {
         Contexto c = contexto(obligacionId);
         return new Previa(c.obligacion().getId(), c.obligacion().getMonto(), etiquetaTarjeta(c.metodo()),
                 c.proveedor().getNombre(), c.proveedor().getBanco(), enmascarar(c.proveedor().getCci()),
-                pasarela.nombre());
+                esMercadoPago(c.metodo()) ? "mercadopago" : pasarela.nombre());
     }
 
     public Vista pagar(Long obligacionId, Long usuarioId) {
@@ -66,8 +69,12 @@ public class PagoProveedorService {
 
         PasarelaPago.Cargo cargo;
         try {
-            cargo = pasarela.cobrar(c.metodo().getReferencia(), c.metodo().getCorreo(), deuda.getMonto(),
-                    "Castillo - " + deuda.getConcepto(), "pago-" + registro.getId());
+            String descripcion = "Castillo - " + deuda.getConcepto();
+            String referencia = "pago-" + registro.getId();
+            cargo = esMercadoPago(c.metodo())
+                    ? mercadoPago.cobrar(c.metodo(), c.proveedor().getId(), deuda.getMonto(), descripcion, referencia)
+                    : pasarela.cobrar(c.metodo().getReferencia(), c.metodo().getCorreo(), deuda.getMonto(),
+                            descripcion, referencia);
         } catch (NegocioException e) {
             if (e.getEstado() != HttpStatus.GATEWAY_TIMEOUT) {
                 registro.rechazar(e.getMessage());
@@ -138,7 +145,20 @@ public class PagoProveedorService {
             throw new NegocioException(HttpStatus.CONFLICT, "«" + o.getBeneficiarioNombre()
                     + "» no tiene cuenta bancaria registrada. El gerente debe agregarlo en Proveedores");
         }
+        if (esMercadoPago(metodo)) {
+            if (!mercadoPago.habilitado()) {
+                throw new NegocioException(HttpStatus.CONFLICT, "Mercado Pago no está activado en el servidor");
+            }
+            if (!mercadoPago.conectado(proveedor.getId())) {
+                throw new NegocioException(HttpStatus.CONFLICT, "«" + proveedor.getNombre()
+                        + "» aún no conectó su Mercado Pago. En Proveedores, copia su enlace y envíaselo");
+            }
+        }
         return new Contexto(o, metodo, proveedor);
+    }
+
+    private static boolean esMercadoPago(MetodoPago metodo) {
+        return metodo.getMpCliente() != null && !metodo.getMpCliente().isBlank();
     }
 
     private static String etiquetaTarjeta(MetodoPago m) {

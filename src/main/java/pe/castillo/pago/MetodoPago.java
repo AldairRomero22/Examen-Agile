@@ -41,6 +41,15 @@ public class MetodoPago {
     @Column(nullable = false)
     private boolean activo = true;
 
+    @Column(name = "mp_cliente", length = 40)
+    private String mpCliente;
+
+    @Column(name = "mp_metodo", length = 30)
+    private String mpMetodo;
+
+    @Column(name = "mp_emisor", length = 20)
+    private String mpEmisor;
+
     @Column(name = "creado_por", nullable = false, updatable = false)
     private Long creadoPor;
 
@@ -69,6 +78,15 @@ public class MetodoPago {
     public boolean isPredeterminado() { return predeterminado; }
     public boolean isActivo() { return activo; }
     public Long getCreadoPor() { return creadoPor; }
+    public String getMpCliente() { return mpCliente; }
+    public String getMpMetodo() { return mpMetodo; }
+    public String getMpEmisor() { return mpEmisor; }
+
+    public void datosMercadoPago(String cliente, String metodo, String emisor) {
+        this.mpCliente = cliente;
+        this.mpMetodo = metodo;
+        this.mpEmisor = emisor == null || emisor.isBlank() ? null : emisor;
+    }
     public OffsetDateTime getCreadoEn() { return creadoEn; }
 
     public void marcarPredeterminado(boolean valor) {

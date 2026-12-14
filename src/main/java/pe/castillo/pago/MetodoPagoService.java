@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,10 +24,12 @@ public class MetodoPagoService {
 
     private final MetodoPagoRepository metodos;
     private final PasarelaPago pasarela;
+    private final MercadoPagoService mercadoPago;
 
-    public MetodoPagoService(MetodoPagoRepository metodos, PasarelaPago pasarela) {
+    public MetodoPagoService(MetodoPagoRepository metodos, PasarelaPago pasarela, MercadoPagoService mercadoPago) {
         this.metodos = metodos;
         this.pasarela = pasarela;
+        this.mercadoPago = mercadoPago;
     }
 
     @Transactional(readOnly = true)
@@ -35,7 +38,47 @@ public class MetodoPagoService {
     }
 
     public Config config() {
+        if (mercadoPago.habilitado()) {
+            return new Config("mercadopago", mercadoPago.clavePublica());
+        }
         return new Config(pasarela.nombre(), pasarela.clavePublica());
+    }
+
+    /** Registra una tarjeta en Mercado Pago: el token lo generó el formulario seguro, aquí nunca llega el número ni el CVV. */
+    @Transactional
+    public Vista crearMp(NuevoMp f, Long usuarioId) {
+        if (!mercadoPago.habilitado()) {
+            throw new NegocioException(HttpStatus.CONFLICT, "Mercado Pago no está activado en el servidor");
+        }
+        Map<String, String> errores = new LinkedHashMap<>();
+        ValidacionException.agregar(errores, "alias", largo(f.alias(), 2, 60, "Escribe un alias de 2 a 60 caracteres"));
+        ValidacionException.agregar(errores, "correo",
+                f.correo() != null && f.correo().trim().length() <= 120 && CORREO.matcher(f.correo().trim()).matches()
+                        ? null : "Escribe un correo válido");
+        ValidacionException.agregar(errores, "token",
+                f.token() != null && !f.token().isBlank() && f.token().length() <= 200 ? null : "Falta el código de la tarjeta");
+        ValidacionException.lanzarSiHay(errores);
+
+        if (metodos.countByActivoTrue() >= MAXIMO) {
+            throw new NegocioException(HttpStatus.CONFLICT,
+                    "Ya hay " + MAXIMO + " tarjetas activas. Desactiva una para agregar otra");
+        }
+
+        String correo = f.correo().trim();
+        MercadoPagoService.TarjetaGuardada t = mercadoPago.guardarTarjeta(f.token().trim(), correo);
+        if (!t.ultimos4().matches("\\d{4}") || t.metodo().isBlank()) {
+            throw new NegocioException(HttpStatus.UNPROCESSABLE_ENTITY, "No se pudo leer la tarjeta guardada en Mercado Pago");
+        }
+
+        MetodoPago nuevo = new MetodoPago(f.alias().trim().replaceAll("\\s+", " "), t.tipo(), t.marca(),
+                t.ultimos4(), t.tarjeta(), correo, usuarioId);
+        nuevo.datosMercadoPago(t.cliente(), t.metodo(), t.emisor());
+        nuevo.marcarPredeterminado(metodos.countByActivoTrue() == 0);
+        try {
+            return Vista.de(metodos.saveAndFlush(nuevo));
+        } catch (DataIntegrityViolationException e) {
+            throw new NegocioException(HttpStatus.CONFLICT, "Esa tarjeta ya está registrada");
+        }
     }
 
     @Transactional
@@ -123,6 +166,8 @@ public class MetodoPagoService {
 
     public record NuevoMetodo(String alias, String tokenId, String nombres, String apellidos, String correo,
                               String telefono, String direccion, String ultimos4, String marca, String tipo) { }
+
+    public record NuevoMp(String alias, String token, String correo) { }
 
     public record Config(String proveedor, String clavePublica) { }
 

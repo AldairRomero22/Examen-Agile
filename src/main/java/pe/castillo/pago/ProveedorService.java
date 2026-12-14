@@ -17,14 +17,17 @@ import pe.castillo.config.ValidacionException;
 public class ProveedorService {
 
     private final ProveedorRepository proveedores;
+    private final ProveedorMpRepository conexionesMp;
 
-    public ProveedorService(ProveedorRepository proveedores) {
+    public ProveedorService(ProveedorRepository proveedores, ProveedorMpRepository conexionesMp) {
         this.proveedores = proveedores;
+        this.conexionesMp = conexionesMp;
     }
 
     @Transactional(readOnly = true)
     public List<Vista> listar() {
-        return proveedores.findByActivoTrueOrderByNombreAsc().stream().map(Vista::de).toList();
+        return proveedores.findByActivoTrueOrderByNombreAsc().stream()
+                .map(p -> Vista.de(p, conexionesMp.existsById(p.getId()))).toList();
     }
 
     @Transactional
@@ -43,7 +46,7 @@ public class ProveedorService {
         }
         Proveedor nuevo = new Proveedor(f.nombre().trim().replaceAll("\\s+", " "), documento,
                 f.banco().trim().replaceAll("\\s+", " "), f.cci().trim(), usuarioId);
-        return Vista.de(proveedores.save(nuevo));
+        return Vista.de(proveedores.save(nuevo), false);
     }
 
     @Transactional
@@ -56,10 +59,12 @@ public class ProveedorService {
 
     public record NuevoProveedor(String nombre, String documento, String banco, String cci) { }
 
-    public record Vista(Long id, String nombre, String documento, String banco, String cci, OffsetDateTime creadoEn) {
+    public record Vista(Long id, String nombre, String documento, String banco, String cci, OffsetDateTime creadoEn,
+                        boolean mpConectado) {
 
-        static Vista de(Proveedor p) {
-            return new Vista(p.getId(), p.getNombre(), p.getDocumento(), p.getBanco(), p.getCci(), p.getCreadoEn());
+        static Vista de(Proveedor p, boolean mpConectado) {
+            return new Vista(p.getId(), p.getNombre(), p.getDocumento(), p.getBanco(), p.getCci(), p.getCreadoEn(),
+                    mpConectado);
         }
     }
 }

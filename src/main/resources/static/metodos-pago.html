@@ -46,6 +46,49 @@
       </div>
     </section>
 
+    <form id="form-checkout" class="formulario" hidden novalidate>
+      <div class="modulo-cabecera">
+        <div>
+          <span class="etiqueta-seccion">Nueva tarjeta · Mercado Pago</span>
+          <h2>Registrar una tarjeta</h2>
+        </div>
+      </div>
+
+      <label for="mp-alias">Alias *</label>
+      <input id="mp-alias" type="text" maxlength="60" autocomplete="off" placeholder="Por ejemplo Tarjeta de la empresa">
+
+      <label>Número de tarjeta *</label>
+      <div id="form-checkout__cardNumber" class="campo-mp"></div>
+
+      <label>Vencimiento (MM/AA) *</label>
+      <div id="form-checkout__expirationDate" class="campo-mp"></div>
+
+      <label>Código de seguridad (CVV) *</label>
+      <div id="form-checkout__securityCode" class="campo-mp"></div>
+      <small class="ayuda">El CVV lo recibe Mercado Pago, no este sistema. Se usa solo ahora; después los cobros se hacen sin pedirlo.</small>
+
+      <label for="form-checkout__cardholderName">Nombre del titular, como figura en la tarjeta *</label>
+      <input id="form-checkout__cardholderName" type="text" maxlength="60" autocomplete="off">
+
+      <label for="form-checkout__cardholderEmail">Correo del titular *</label>
+      <input id="form-checkout__cardholderEmail" type="email" maxlength="120" autocomplete="off">
+
+      <label for="form-checkout__identificationType">Tipo de documento *</label>
+      <select id="form-checkout__identificationType"></select>
+
+      <label for="form-checkout__identificationNumber">Número de documento *</label>
+      <input id="form-checkout__identificationNumber" type="text" inputmode="numeric" maxlength="20" autocomplete="off">
+
+      <div hidden>
+        <select id="form-checkout__issuer"></select>
+        <select id="form-checkout__installments"></select>
+      </div>
+
+      <div class="acciones">
+        <button type="submit" class="boton boton-primario" id="guardar-mp">Registrar tarjeta</button>
+      </div>
+    </form>
+
     <form id="formulario" class="formulario" novalidate>
       <div class="modulo-cabecera">
         <div>

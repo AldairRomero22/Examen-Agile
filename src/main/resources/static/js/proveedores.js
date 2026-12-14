@@ -29,6 +29,11 @@
         '<td data-label="RUC o DNI">' + (p.documento.length === 11 ? 'RUC ' : 'DNI ') + esc(p.documento) + '</td>' +
         '<td data-label="Banco">' + esc(p.banco) + '</td>' +
         '<td data-label="CCI">' + esc(p.cci) + '</td>' +
+        '<td data-label="Mercado Pago">' + (p.mpConectado
+          ? '<span class="insignia">Conectado</span> '
+          : '<span>Sin conectar</span> ') +
+          '<button type="button" class="boton boton-secundario boton-chico" data-mp="' + p.id + '">' +
+          (p.mpConectado ? 'Nuevo enlace' : 'Copiar enlace') + '</button></td>' +
         '<td data-label="Acciones"><button type="button" class="boton boton-secundario boton-chico" data-id="' + p.id + '">Quitar</button></td>' +
       '</tr>').join('');
   }
@@ -65,6 +70,27 @@
   }
 
   el('filas').addEventListener('click', async e => {
+    const mp = e.target.closest('button[data-mp]');
+    if (mp) {
+      mp.disabled = true;
+      try {
+        const r = await api('/api/proveedores/' + mp.dataset.mp + '/mp/enlace');
+        const cuerpo = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          mostrarAviso(cuerpo.mensaje || 'No se pudo generar el enlace', 'error');
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(cuerpo.url);
+          mostrarAviso('Enlace copiado. Envíalo al proveedor: al abrirlo autoriza su cuenta de Mercado Pago', 'ok');
+        } catch (err) {
+          window.prompt('Copia este enlace y envíalo al proveedor:', cuerpo.url);
+        }
+      } finally {
+        mp.disabled = false;
+      }
+      return;
+    }
     const boton = e.target.closest('button[data-id]');
     if (!boton) return;
     if (!window.confirm('¿Quitar este proveedor? Sus deudas ya no se podrán pagar con tarjeta hasta registrarlo de nuevo.')) return;

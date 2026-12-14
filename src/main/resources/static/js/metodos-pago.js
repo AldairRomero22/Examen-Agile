@@ -13,10 +13,13 @@
   const rc = await api('/api/metodos-pago/config');
   if (rc.ok) config = await rc.json();
   const modo = el('modo-pasarela');
-  modo.className = 'aviso ' + (config.proveedor === 'culqi' ? 'aviso-ok' : 'aviso-info');
-  modo.textContent = config.proveedor === 'culqi'
-    ? 'Cobros reales con Culqi: los pagos se cargan de verdad a la tarjeta registrada.'
-    : 'Modo simulado: no se cobra a ninguna tarjeta. Configura las llaves de Culqi para cobrar de verdad.';
+  const real = config.proveedor === 'culqi' || config.proveedor === 'mercadopago';
+  modo.className = 'aviso ' + (real ? 'aviso-ok' : 'aviso-info');
+  modo.textContent = config.proveedor === 'mercadopago'
+    ? 'Cobros reales con Mercado Pago: el dinero llega a la cuenta de Mercado Pago del proveedor.'
+    : config.proveedor === 'culqi'
+      ? 'Cobros reales con Culqi: los pagos se cargan de verdad a la tarjeta registrada.'
+      : 'Modo simulado: no se cobra a ninguna tarjeta. Configura las llaves de Mercado Pago o de Culqi para cobrar de verdad.';
   modo.hidden = false;
 
   function luhn(numero) {
@@ -188,6 +191,93 @@
     e.preventDefault();
     guardar();
   });
+
+  function cargarSdkMp() {
+    return new Promise((resolver, rechazar) => {
+      if (window.MercadoPago) {
+        resolver();
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = 'https://sdk.mercadopago.com/js/v2';
+      s.onload = () => resolver();
+      s.onerror = () => rechazar(new Error('No se pudo cargar Mercado Pago. Revisa tu conexión'));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function iniciarMp() {
+    el('formulario').hidden = true;
+    el('form-checkout').hidden = false;
+    try {
+      await cargarSdkMp();
+    } catch (e) {
+      mostrarAviso(e.message, 'error');
+      return;
+    }
+    const mp = new window.MercadoPago(config.clavePublica, { locale: 'es-PE' });
+    const cardForm = mp.cardForm({
+      amount: '10',
+      iframe: true,
+      form: {
+        id: 'form-checkout',
+        cardNumber: { id: 'form-checkout__cardNumber', placeholder: '0000 0000 0000 0000' },
+        expirationDate: { id: 'form-checkout__expirationDate', placeholder: 'MM/AA' },
+        securityCode: { id: 'form-checkout__securityCode', placeholder: 'CVV' },
+        cardholderName: { id: 'form-checkout__cardholderName', placeholder: 'Titular' },
+        issuer: { id: 'form-checkout__issuer', placeholder: 'Banco emisor' },
+        installments: { id: 'form-checkout__installments', placeholder: 'Cuotas' },
+        identificationType: { id: 'form-checkout__identificationType', placeholder: 'Tipo de documento' },
+        identificationNumber: { id: 'form-checkout__identificationNumber', placeholder: 'Número de documento' },
+        cardholderEmail: { id: 'form-checkout__cardholderEmail', placeholder: 'correo@ejemplo.com' }
+      },
+      callbacks: {
+        onFormMounted: error => {
+          if (error) mostrarAviso('No se pudo preparar el formulario de la tarjeta', 'error');
+        },
+        onSubmit: async event => {
+          event.preventDefault();
+          if (guardando) return;
+          const alias = el('mp-alias').value.trim();
+          if (alias.length < 2) {
+            mostrarAviso('Escribe un alias de 2 a 60 caracteres', 'error');
+            return;
+          }
+          const datos = cardForm.getCardFormData();
+          if (!datos.token) {
+            mostrarAviso('Mercado Pago no pudo leer la tarjeta. Revisa los datos', 'error');
+            return;
+          }
+          guardando = true;
+          el('guardar-mp').disabled = true;
+          mostrarAviso('Registrando la tarjeta…', 'info');
+          try {
+            const r = await api('/api/metodos-pago/mp', {
+              method: 'POST',
+              body: JSON.stringify({ alias, token: datos.token, correo: datos.cardholderEmail })
+            });
+            const cuerpo = await r.json().catch(() => ({}));
+            if (!r.ok) {
+              mostrarAviso(cuerpo.mensaje || 'No se pudo registrar la tarjeta', 'error');
+              return;
+            }
+            mostrarAviso('Tarjeta registrada', 'ok');
+            await cargar();
+            window.setTimeout(() => window.location.reload(), 1500);
+          } catch (e) {
+            mostrarAviso('No se pudo registrar la tarjeta. Revisa tu conexión', 'error');
+          } finally {
+            guardando = false;
+            el('guardar-mp').disabled = false;
+          }
+        }
+      }
+    });
+  }
+
+  if (config.proveedor === 'mercadopago') {
+    iniciarMp();
+  }
   el('numero').addEventListener('input', () => {
     const digitos = el('numero').value.replace(/\D/g, '').slice(0, 19);
     el('numero').value = digitos.replace(/(.{4})/g, '$1 ').trim();

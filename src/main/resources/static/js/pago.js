@@ -44,7 +44,9 @@
         mostrarAviso(previa.mensaje || 'No se puede pagar con tarjeta este pago', 'error');
         return;
       }
-      const aviso = previa.pasarela === 'culqi' ? 'Este cobro es real.' : 'Este cobro es simulado: no se carga a ninguna tarjeta.';
+      const aviso = previa.pasarela === 'mercadopago'
+        ? 'Este cobro es real y el dinero llega a la cuenta de Mercado Pago del proveedor.'
+        : previa.pasarela === 'culqi' ? 'Este cobro es real.' : 'Este cobro es simulado: no se carga a ninguna tarjeta.';
       const texto = 'Se cobrará ' + formatearMonto(previa.monto) + ' a la tarjeta ' + previa.tarjeta +
         ' y se pagará a ' + previa.proveedor + ' (' + previa.banco + ' ' + previa.cci + ').\n' + aviso + '\n\n¿Continuar?';
       if (!window.confirm(texto)) return;

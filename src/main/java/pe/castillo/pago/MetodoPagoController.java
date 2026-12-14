@@ -43,6 +43,13 @@ public class MetodoPagoController {
         return servicio.crear(form, usuarioId);
     }
 
+    @PostMapping("/mp")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MetodoPagoService.Vista crearMp(@RequestBody MetodoPagoService.NuevoMp form, Authentication auth) {
+        Long usuarioId = usuarios.findByCorreoIgnoreCase(auth.getName()).orElseThrow().getId();
+        return servicio.crearMp(form, usuarioId);
+    }
+
     @PostMapping("/{id}/predeterminado")
     public MetodoPagoService.Vista predeterminar(@PathVariable Long id) {
         return servicio.predeterminar(id);
