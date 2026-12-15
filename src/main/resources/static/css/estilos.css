@@ -933,3 +933,16 @@ html.con-animaciones .contenido { animation: none; }   /* GSAP se encarga de la 
 .tarjeta-visual .tv-pie { margin-top: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 .tarjeta-visual .insignia { color: var(--carbon); }
 @media (max-width: 560px) { .fila-campos { grid-template-columns: 1fr; } }
+
+/* ---------- Campo que se completa solo (no se puede escribir) ---------- */
+.formulario input[readonly] { background: var(--marfil); color: var(--texto-suave); cursor: not-allowed; }
+.formulario input[readonly]:focus { box-shadow: none; }
+
+/* ---------- Ventana para elegir con qué tarjeta se paga ---------- */
+.dialogo-pago {
+  width: min(480px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--carbon); border-radius: 12px;
+  background: var(--blanco); color: var(--texto); box-shadow: var(--sombra-grande);
+}
+.dialogo-pago::backdrop { background: rgba(23, 25, 24, .6); }
+.dialogo-pago h2 { margin: 0 0 4px; font-size: 1.3rem; }
+.dialogo-pago .caja-datos { line-height: 1.7; }

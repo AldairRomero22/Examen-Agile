@@ -88,7 +88,7 @@
   });
   el('beneficiario').addEventListener('change', completarRuc);
 
-  // ----- Categoría Proveedores: al escribir un RUC o DNI registrado en Proveedores se completa el nombre -----
+  // ----- Categoría Proveedores: el nombre sale solo del RUC o DNI registrado y no se puede escribir -----
   const rProv = await api('/api/proveedores');
   const proveedores = rProv.ok ? await rProv.json() : [];
   const esProveedores = () => {
@@ -96,42 +96,60 @@
     return !!c && c.nombre.toLowerCase() === 'proveedores';
   };
   const proveedorDe = doc => proveedores.find(p => p.documento === doc) || null;
-  const proveedorPorNombre = nombre => {
-    const k = Reglas.empresa(nombre);
-    return k ? proveedores.find(p => Reglas.empresa(p.nombre) === k) || null : null;
-  };
   function avisoProveedor(html) {
     const caja = el('aviso-proveedor');
     caja.hidden = !html;
     caja.innerHTML = html ? '<span>' + html + '</span>' : '';
   }
+  function bloquearNombre(si) {
+    const campo = el('beneficiario');
+    campo.readOnly = si;
+    campo.placeholder = si
+      ? 'Se completa solo al escribir el RUC o DNI del proveedor'
+      : 'Persona o empresa que cobra, por ejemplo Hidrandina S.A.';
+    if (si) {
+      campo.removeAttribute('list');
+      el('sugerencia-nombre').hidden = true;
+    } else {
+      campo.setAttribute('list', 'lista-destinatarios');
+    }
+  }
   function completarProveedor() {
-    const ruc = el('ruc').value.trim();
-    if (!esProveedores() || !/^(\d{8}|\d{11})$/.test(ruc)) {
+    if (!esProveedores()) {
+      bloquearNombre(false);
       avisoProveedor('');
       return;
     }
+    bloquearNombre(true);
+    const ruc = el('ruc').value.trim();
+    el('beneficiario').value = '';
+    marcarError('beneficiario', '');
+    if (!/^(\d{8}|\d{11})$/.test(ruc)) {
+      // vacío o incompleto: el nombre queda vacío hasta tener un DNI de 8 o un RUC de 11 dígitos
+      avisoProveedor(ruc ? 'Sigue escribiendo: un DNI tiene 8 dígitos y un RUC 11.' : '');
+      return;
+    }
+    const tipo = ruc.length === 11 ? 'RUC' : 'DNI';
+    const formato = Reglas.documento(ruc);
+    if (formato) {
+      marcarError('ruc', formato);
+      avisoProveedor('');
+      return;
+    }
+    marcarError('ruc', '');
     const p = proveedorDe(ruc);
     if (p) {
       el('beneficiario').value = p.nombre;
-      marcarError('beneficiario', '');
-      revisarRuc();
-      avisoProveedor('Proveedor registrado: <strong>' + esc(p.nombre) + '</strong> · ' + esc(p.banco) + '. ' +
+      avisoProveedor(tipo + ' válido. Proveedor registrado: <strong>' + esc(p.nombre) + '</strong> · ' + esc(p.banco) + '. ' +
         (p.mpConectado ? 'Ya conectó su Mercado Pago.' : 'Aún no conectó su Mercado Pago: envíale el enlace desde Proveedores.'));
     } else {
-      avisoProveedor('Este ' + (ruc.length === 11 ? 'RUC' : 'DNI') + ' no está registrado como proveedor. ' +
+      avisoProveedor('Este ' + tipo + ' no está registrado como proveedor. ' +
         '<a href="/proveedores.html">Regístralo en Proveedores</a> para poder pagarlo con tarjeta.');
     }
   }
   el('ruc').addEventListener('input', completarProveedor);
   el('categoriaId').addEventListener('change', completarProveedor);
-  el('beneficiario').addEventListener('change', () => {
-    if (esProveedores() && !el('ruc').value.trim()) {
-      const p = proveedorPorNombre(el('beneficiario').value);
-      if (p) el('ruc').value = p.documento;
-    }
-    completarProveedor();
-  });
+  el('formulario').addEventListener('reset', () => setTimeout(completarProveedor, 0));
 
   // ----- Nombre parecido a uno ya registrado: solo se avisa ("¿Quisiste decir…?"), el asistente decide -----
   function revisarNombre() {
@@ -279,6 +297,7 @@
     if (d.categoriaId != null && categorias.some(c => c.id === d.categoriaId)) poner('categoriaId', String(d.categoriaId));
     if (d.concepto) poner('concepto', d.concepto);
     revisarCategoria();
+    completarProveedor();
     mostrarTitular(d);
     el('aviso-leido').hidden = false;
     // el documento ya está registrado: se avisa de entrada (el servidor igual lo rechazaría al guardar)
@@ -329,6 +348,10 @@
     if (conceptoMal) { marcarError('concepto', conceptoMal); hayErrores = true; }
     const aQuienMal = el('beneficiario').value.trim() !== '' && Reglas.nombre(el('beneficiario').value);
     if (aQuienMal) { marcarError('beneficiario', aQuienMal); hayErrores = true; }
+    if (esProveedores() && /^(\d{8}|\d{11})$/.test(el('ruc').value.trim()) && !proveedorDe(el('ruc').value.trim())) {
+      marcarError('ruc', 'No está registrado como proveedor. Regístralo en Proveedores para poder pagarlo con tarjeta');
+      hayErrores = true;
+    }
     if (el('ruc').value.trim() !== '') {
       const rucMal = Reglas.documento(el('ruc').value) || revisarRuc();
       if (rucMal) { marcarError('ruc', rucMal); hayErrores = true; }

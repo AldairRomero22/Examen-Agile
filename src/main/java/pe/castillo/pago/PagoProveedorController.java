@@ -1,11 +1,14 @@
 package pe.castillo.pago;
 
+import java.util.List;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import pe.castillo.usuario.UsuarioRepository;
@@ -22,15 +25,22 @@ public class PagoProveedorController {
         this.usuarios = usuarios;
     }
 
+    @GetMapping("/tarjetas")
+    public List<PagoProveedorService.TarjetaOpcion> tarjetas() {
+        return servicio.tarjetas();
+    }
+
     @GetMapping("/{obligacionId}/previa")
-    public PagoProveedorService.Previa previa(@PathVariable Long obligacionId) {
-        return servicio.previa(obligacionId);
+    public PagoProveedorService.Previa previa(@PathVariable Long obligacionId,
+                                              @RequestParam(required = false) Long metodoId) {
+        return servicio.previa(obligacionId, metodoId);
     }
 
     @PostMapping("/{obligacionId}")
-    public PagoProveedorService.Vista pagar(@PathVariable Long obligacionId, Authentication auth) {
+    public PagoProveedorService.Vista pagar(@PathVariable Long obligacionId, @RequestParam(required = false) Long metodoId,
+                                            Authentication auth) {
         Long usuarioId = usuarios.findByCorreoIgnoreCase(auth.getName()).orElseThrow().getId();
-        return servicio.pagar(obligacionId, usuarioId);
+        return servicio.pagar(obligacionId, usuarioId, metodoId);
     }
 
     @GetMapping("/{obligacionId}")

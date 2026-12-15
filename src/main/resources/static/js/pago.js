@@ -34,24 +34,80 @@
   }
 
   // Constancia en PDF (ambos roles): incluye el comprobante y su verificación si el pago ya tiene uno
+  // El asistente elige con qué tarjeta se paga; el resumen del cobro se actualiza al cambiar de tarjeta
+  function dialogoPago(tarjetas) {
+    return new Promise(resolver => {
+      const d = document.createElement('dialog');
+      d.className = 'dialogo-pago';
+      d.innerHTML =
+        '<div class="formulario formulario-plano">' +
+          '<h2>Pagar con tarjeta</h2>' +
+          '<label for="dp-tarjeta">Pagar con la tarjeta</label>' +
+          '<select id="dp-tarjeta">' + tarjetas.map(t =>
+            '<option value="' + t.id + '"' + (t.predeterminada ? ' selected' : '') + '>' +
+              esc(t.etiqueta) + ' · ' + esc(t.alias) + (t.predeterminada ? ' (predeterminada)' : '') + '</option>').join('') +
+          '</select>' +
+          '<div class="caja-datos" id="dp-resumen">Cargando…</div>' +
+          '<div class="acciones">' +
+            '<button type="button" class="boton boton-primario" id="dp-pagar" disabled>Pagar ahora</button>' +
+            '<button type="button" class="boton boton-secundario" id="dp-cancelar">Cancelar</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(d);
+      const lista = d.querySelector('#dp-tarjeta');
+      const resumen = d.querySelector('#dp-resumen');
+      const pagar = d.querySelector('#dp-pagar');
+      let cerrado = false;
+      const cerrar = valor => {
+        if (cerrado) return;
+        cerrado = true;
+        d.close();
+        d.remove();
+        resolver(valor);
+      };
+      let pedido = 0;
+      async function cargarPrevia() {
+        const mio = ++pedido;
+        pagar.disabled = true;
+        resumen.textContent = 'Cargando…';
+        const rp = await api('/api/pagos-proveedor/' + p.id + '/previa?metodoId=' + encodeURIComponent(lista.value));
+        const previa = await rp.json().catch(() => ({}));
+        if (mio !== pedido) return;
+        if (!rp.ok) {
+          resumen.textContent = previa.mensaje || 'No se puede pagar con tarjeta este pago';
+          return;
+        }
+        const aviso = previa.pasarela === 'mercadopago'
+          ? 'Cobro real: el dinero llega a la cuenta de Mercado Pago del proveedor.'
+          : previa.pasarela === 'culqi' ? 'Cobro real.' : 'Cobro simulado: no se carga a ninguna tarjeta.';
+        resumen.innerHTML =
+          'Se cobrará <strong>' + esc(formatearMonto(previa.monto)) + '</strong> a la tarjeta <strong>' + esc(previa.tarjeta) + '</strong><br>' +
+          'Se paga a <strong>' + esc(previa.proveedor) + '</strong> (' + esc(previa.banco) + ' ' + esc(previa.cci) + ')<br>' + esc(aviso);
+        pagar.disabled = false;
+      }
+      lista.addEventListener('change', cargarPrevia);
+      d.addEventListener('cancel', () => cerrar(null));
+      d.querySelector('#dp-cancelar').addEventListener('click', () => cerrar(null));
+      pagar.addEventListener('click', () => cerrar(Number(lista.value)));
+      d.showModal();
+      cargarPrevia();
+    });
+  }
+
   el('pagar-ahora').addEventListener('click', async () => {
     const boton = el('pagar-ahora');
     boton.disabled = true;
     try {
-      const rp = await api('/api/pagos-proveedor/' + p.id + '/previa');
-      const previa = await rp.json().catch(() => ({}));
-      if (!rp.ok) {
-        mostrarAviso(previa.mensaje || 'No se puede pagar con tarjeta este pago', 'error');
+      const rt = await api('/api/pagos-proveedor/tarjetas');
+      const tarjetas = rt.ok ? await rt.json() : [];
+      if (!tarjetas.length) {
+        mostrarAviso('Aún no hay una tarjeta real registrada. El gerente debe registrarla en Tarjeta de pago', 'error');
         return;
       }
-      const aviso = previa.pasarela === 'mercadopago'
-        ? 'Este cobro es real y el dinero llega a la cuenta de Mercado Pago del proveedor.'
-        : previa.pasarela === 'culqi' ? 'Este cobro es real.' : 'Este cobro es simulado: no se carga a ninguna tarjeta.';
-      const texto = 'Se cobrará ' + formatearMonto(previa.monto) + ' a la tarjeta ' + previa.tarjeta +
-        ' y se pagará a ' + previa.proveedor + ' (' + previa.banco + ' ' + previa.cci + ').\n' + aviso + '\n\n¿Continuar?';
-      if (!window.confirm(texto)) return;
+      const metodoId = await dialogoPago(tarjetas);
+      if (metodoId == null) return;
       mostrarAviso('Procesando el pago…', 'info');
-      const r = await api('/api/pagos-proveedor/' + p.id, { method: 'POST' });
+      const r = await api('/api/pagos-proveedor/' + p.id + '?metodoId=' + encodeURIComponent(metodoId), { method: 'POST' });
       const cuerpo = await r.json().catch(() => ({}));
       if (!r.ok) {
         mostrarAviso(cuerpo.mensaje || 'No se pudo completar el pago', 'error');

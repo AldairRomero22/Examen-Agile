@@ -47,15 +47,23 @@ public class PagoProveedorService {
         this.transaccion = new TransactionTemplate(gestor);
     }
 
-    public Previa previa(Long obligacionId) {
-        Contexto c = contexto(obligacionId);
+    /** Tarjetas con las que se puede pagar: con Mercado Pago activo solo sirven las registradas en Mercado Pago. */
+    @Transactional(readOnly = true)
+    public List<TarjetaOpcion> tarjetas() {
+        return disponibles().stream()
+                .map(m -> new TarjetaOpcion(m.getId(), m.getAlias(), etiquetaTarjeta(m), m.isPredeterminado()))
+                .toList();
+    }
+
+    public Previa previa(Long obligacionId, Long metodoId) {
+        Contexto c = contexto(obligacionId, metodoId);
         return new Previa(c.obligacion().getId(), c.obligacion().getMonto(), etiquetaTarjeta(c.metodo()),
                 c.proveedor().getNombre(), c.proveedor().getBanco(), enmascarar(c.proveedor().getCci()),
                 esMercadoPago(c.metodo()) ? "mercadopago" : pasarela.nombre());
     }
 
-    public Vista pagar(Long obligacionId, Long usuarioId) {
-        Contexto c = contexto(obligacionId);
+    public Vista pagar(Long obligacionId, Long usuarioId, Long metodoId) {
+        Contexto c = contexto(obligacionId, metodoId);
         Obligacion deuda = c.obligacion();
 
         PagoTarjeta registro;
@@ -121,7 +129,7 @@ public class PagoProveedorService {
         return Vista.de(pago, metodos.findById(pago.getMetodoPagoId()).map(PagoProveedorService::etiquetaTarjeta).orElse("—"));
     }
 
-    private Contexto contexto(Long obligacionId) {
+    private Contexto contexto(Long obligacionId, Long metodoId) {
         Obligacion o = obligaciones.findByIdAndActivoTrue(obligacionId)
                 .orElseThrow(() -> new NegocioException(HttpStatus.NOT_FOUND, "Pago no encontrado"));
         if (!CATEGORIA.equalsIgnoreCase(o.getCategoria().getNombre())) {
@@ -136,9 +144,7 @@ public class PagoProveedorService {
         if (!PAGABLES.contains(o.getEstadoPago())) {
             throw new NegocioException(HttpStatus.CONFLICT, "Este pago ya se está verificando");
         }
-        MetodoPago metodo = metodos.findFirstByActivoTrueAndPredeterminadoTrue()
-                .orElseThrow(() -> new NegocioException(HttpStatus.CONFLICT,
-                        "El gerente aún no registró una tarjeta de pago"));
+        MetodoPago metodo = elegirMetodo(metodoId);
         String documento = o.getBeneficiarioDocumento();
         Proveedor proveedor = documento == null ? null : proveedores.findByDocumentoAndActivoTrue(documento).orElse(null);
         if (proveedor == null) {
@@ -157,6 +163,26 @@ public class PagoProveedorService {
         return new Contexto(o, metodo, proveedor);
     }
 
+    private List<MetodoPago> disponibles() {
+        return metodos.findByActivoTrueOrderByPredeterminadoDescIdAsc().stream()
+                .filter(m -> !mercadoPago.habilitado() || esMercadoPago(m))
+                .toList();
+    }
+
+    private MetodoPago elegirMetodo(Long metodoId) {
+        if (metodoId != null) {
+            MetodoPago elegido = metodos.findByIdAndActivoTrue(metodoId)
+                    .orElseThrow(() -> new NegocioException(HttpStatus.NOT_FOUND, "Tarjeta no encontrada"));
+            if (mercadoPago.habilitado() && !esMercadoPago(elegido)) {
+                throw new NegocioException(HttpStatus.CONFLICT,
+                        "Esa tarjeta no sirve para cobrar con Mercado Pago. Elige una tarjeta registrada en Mercado Pago");
+            }
+            return elegido;
+        }
+        return disponibles().stream().findFirst().orElseThrow(() -> new NegocioException(HttpStatus.CONFLICT,
+                "El gerente aún no registró una tarjeta de pago"));
+    }
+
     private static boolean esMercadoPago(MetodoPago metodo) {
         return metodo.getMpCliente() != null && !metodo.getMpCliente().isBlank();
     }
@@ -170,6 +196,8 @@ public class PagoProveedorService {
     }
 
     private record Contexto(Obligacion obligacion, MetodoPago metodo, Proveedor proveedor) { }
+
+    public record TarjetaOpcion(Long id, String alias, String etiqueta, boolean predeterminada) { }
 
     public record Previa(Long obligacionId, BigDecimal monto, String tarjeta, String proveedor, String banco,
                          String cci, String pasarela) { }
