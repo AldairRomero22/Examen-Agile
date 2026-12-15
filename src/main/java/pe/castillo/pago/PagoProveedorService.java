@@ -167,7 +167,7 @@ public class PagoProveedorService {
 
     private List<MetodoPago> disponibles() {
         return metodos.findByActivoTrueOrderByPredeterminadoDescIdAsc().stream()
-                .filter(m -> !mercadoPago.habilitado() || esMercadoPago(m))
+                .filter(m -> mercadoPago.habilitado() == esMercadoPago(m))
                 .toList();
     }
 
@@ -175,9 +175,9 @@ public class PagoProveedorService {
         if (metodoId != null) {
             MetodoPago elegido = metodos.findByIdAndActivoTrue(metodoId)
                     .orElseThrow(() -> new NegocioException(HttpStatus.NOT_FOUND, "Tarjeta no encontrada"));
-            if (mercadoPago.habilitado() && !esMercadoPago(elegido)) {
+            if (mercadoPago.habilitado() != esMercadoPago(elegido)) {
                 throw new NegocioException(HttpStatus.CONFLICT,
-                        "Esa tarjeta no sirve para cobrar con Mercado Pago. Elige una tarjeta registrada en Mercado Pago");
+                        "Esa tarjeta no sirve con la pasarela activa. Elige otra tarjeta de la lista");
             }
             return elegido;
         }
