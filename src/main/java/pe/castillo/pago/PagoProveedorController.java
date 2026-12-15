@@ -7,6 +7,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,9 +39,10 @@ public class PagoProveedorController {
 
     @PostMapping("/{obligacionId}")
     public PagoProveedorService.Vista pagar(@PathVariable Long obligacionId, @RequestParam(required = false) Long metodoId,
+                                            @RequestBody(required = false) PagoProveedorService.PrimerCobro primero,
                                             Authentication auth) {
         Long usuarioId = usuarios.findByCorreoIgnoreCase(auth.getName()).orElseThrow().getId();
-        return servicio.pagar(obligacionId, usuarioId, metodoId);
+        return servicio.pagar(obligacionId, usuarioId, metodoId, primero);
     }
 
     @GetMapping("/{obligacionId}")

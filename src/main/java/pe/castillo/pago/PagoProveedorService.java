@@ -59,10 +59,12 @@ public class PagoProveedorService {
         Contexto c = contexto(obligacionId, metodoId);
         return new Previa(c.obligacion().getId(), c.obligacion().getMonto(), etiquetaTarjeta(c.metodo()),
                 c.proveedor().getNombre(), c.proveedor().getBanco(), enmascarar(c.proveedor().getCci()),
-                esMercadoPago(c.metodo()) ? "mercadopago" : pasarela.nombre());
+                esMercadoPago(c.metodo()) ? "mercadopago" : pasarela.nombre(),
+                esMercadoPago(c.metodo()) && !mercadoPago.tarjetaVinculada(c.proveedor().getId(), c.metodo().getId()),
+                esMercadoPago(c.metodo()) ? mercadoPago.clavePublica() : null);
     }
 
-    public Vista pagar(Long obligacionId, Long usuarioId, Long metodoId) {
+    public Vista pagar(Long obligacionId, Long usuarioId, Long metodoId, PrimerCobro primero) {
         Contexto c = contexto(obligacionId, metodoId);
         Obligacion deuda = c.obligacion();
 
@@ -80,7 +82,8 @@ public class PagoProveedorService {
             String descripcion = "Castillo - " + deuda.getConcepto();
             String referencia = "pago-" + registro.getId();
             cargo = esMercadoPago(c.metodo())
-                    ? mercadoPago.cobrar(c.metodo(), c.proveedor().getId(), deuda.getMonto(), descripcion, referencia)
+                    ? mercadoPago.cobrar(c.metodo(), c.proveedor().getId(), deuda.getMonto(), descripcion, referencia,
+                            primero == null ? null : primero.token(), primero == null ? null : primero.correo())
                     : pasarela.cobrar(c.metodo().getReferencia(), c.metodo().getCorreo(), deuda.getMonto(),
                             descripcion, referencia);
         } catch (NegocioException e) {
@@ -200,7 +203,10 @@ public class PagoProveedorService {
     public record TarjetaOpcion(Long id, String alias, String etiqueta, boolean predeterminada) { }
 
     public record Previa(Long obligacionId, BigDecimal monto, String tarjeta, String proveedor, String banco,
-                         String cci, String pasarela) { }
+                         String cci, String pasarela, boolean pedirTarjeta, String clavePublica) { }
+
+    /** Datos del formulario seguro de Mercado Pago, solo para el primer cobro a un proveedor. */
+    public record PrimerCobro(String token, String correo) { }
 
     public record Vista(Long id, Long obligacionId, BigDecimal monto, String cargo, String tarjeta, String proveedor,
                         String documento, String banco, String cci, String abono, String abonoEtiqueta,

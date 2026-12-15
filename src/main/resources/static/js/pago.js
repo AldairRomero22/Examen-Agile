@@ -35,12 +35,27 @@
 
   // Constancia en PDF (ambos roles): incluye el comprobante y su verificación si el pago ya tiene uno
   // El asistente elige con qué tarjeta se paga; el resumen del cobro se actualiza al cambiar de tarjeta
+  function cargarSdkMp() {
+    return new Promise((resolver, rechazar) => {
+      if (window.MercadoPago) {
+        resolver();
+        return;
+      }
+      const sc = document.createElement('script');
+      sc.src = 'https://sdk.mercadopago.com/js/v2';
+      sc.onload = () => resolver();
+      sc.onerror = () => rechazar(new Error('No se pudo cargar Mercado Pago. Revisa tu conexión'));
+      document.head.appendChild(sc);
+    });
+  }
+
+  // Devuelve { metodoId } o, la primera vez con un proveedor, { metodoId, token, correo } del formulario seguro
   function dialogoPago(tarjetas) {
     return new Promise(resolver => {
       const d = document.createElement('dialog');
       d.className = 'dialogo-pago';
       d.innerHTML =
-        '<div class="formulario formulario-plano">' +
+        '<form class="formulario formulario-plano" id="dp-form" novalidate>' +
           '<h2>Pagar con tarjeta</h2>' +
           '<label for="dp-tarjeta">Pagar con la tarjeta</label>' +
           '<select id="dp-tarjeta">' + tarjetas.map(t =>
@@ -48,16 +63,35 @@
               esc(t.etiqueta) + ' · ' + esc(t.alias) + (t.predeterminada ? ' (predeterminada)' : '') + '</option>').join('') +
           '</select>' +
           '<div class="caja-datos" id="dp-resumen">Cargando…</div>' +
+          '<div id="dp-nueva" hidden>' +
+            '<div class="nota-segura" role="note"><div><strong>Primera vez con este proveedor.</strong> ' +
+              'Ingresa la tarjeta una sola vez, con su CVV: Mercado Pago la guarda en la cuenta del proveedor y los siguientes pagos serán de un clic. ' +
+              'Este sistema nunca ve ni guarda estos datos.</div></div>' +
+            '<label>Número de tarjeta *</label><div id="dpmp__cardNumber" class="campo-mp"></div>' +
+            '<div class="fila-campos"><div><label>Vencimiento (MM/AA) *</label><div id="dpmp__expirationDate" class="campo-mp"></div></div>' +
+            '<div><label>CVV *</label><div id="dpmp__securityCode" class="campo-mp"></div></div></div>' +
+            '<label for="dpmp__cardholderName">Nombre como figura en la tarjeta *</label>' +
+            '<input id="dpmp__cardholderName" type="text" maxlength="60" autocomplete="off">' +
+            '<div class="fila-campos"><div><label for="dpmp__identificationType">Tipo de documento *</label><select id="dpmp__identificationType"></select></div>' +
+            '<div><label for="dpmp__identificationNumber">Número de documento *</label><input id="dpmp__identificationNumber" type="text" inputmode="numeric" maxlength="20" autocomplete="off"></div></div>' +
+            '<label for="dpmp__cardholderEmail">Correo del titular *</label>' +
+            '<input id="dpmp__cardholderEmail" type="email" maxlength="120" autocomplete="off">' +
+            '<div hidden><select id="dpmp__issuer"></select><select id="dpmp__installments"></select></div>' +
+          '</div>' +
           '<div class="acciones">' +
-            '<button type="button" class="boton boton-primario" id="dp-pagar" disabled>Pagar ahora</button>' +
+            '<button type="submit" class="boton boton-primario" id="dp-pagar" disabled>Pagar ahora</button>' +
             '<button type="button" class="boton boton-secundario" id="dp-cancelar">Cancelar</button>' +
           '</div>' +
-        '</div>';
+        '</form>';
       document.body.appendChild(d);
+      const form = d.querySelector('#dp-form');
       const lista = d.querySelector('#dp-tarjeta');
       const resumen = d.querySelector('#dp-resumen');
       const pagar = d.querySelector('#dp-pagar');
+      const nueva = d.querySelector('#dp-nueva');
       let cerrado = false;
+      let pedirTarjeta = false;
+      let cardForm = null;
       const cerrar = valor => {
         if (cerrado) return;
         cerrado = true;
@@ -65,10 +99,55 @@
         d.remove();
         resolver(valor);
       };
+
+      async function prepararFormulario(clave, monto) {
+        try {
+          await cargarSdkMp();
+        } catch (e) {
+          resumen.textContent = e.message;
+          return false;
+        }
+        if (cardForm) return true;
+        const mp = new window.MercadoPago(clave, { locale: 'es-PE' });
+        cardForm = mp.cardForm({
+          amount: String(monto),
+          iframe: true,
+          form: {
+            id: 'dp-form',
+            cardNumber: { id: 'dpmp__cardNumber', placeholder: '0000 0000 0000 0000' },
+            expirationDate: { id: 'dpmp__expirationDate', placeholder: 'MM/AA' },
+            securityCode: { id: 'dpmp__securityCode', placeholder: 'CVV' },
+            cardholderName: { id: 'dpmp__cardholderName' },
+            issuer: { id: 'dpmp__issuer' },
+            installments: { id: 'dpmp__installments' },
+            identificationType: { id: 'dpmp__identificationType' },
+            identificationNumber: { id: 'dpmp__identificationNumber' },
+            cardholderEmail: { id: 'dpmp__cardholderEmail' }
+          },
+          callbacks: {
+            onFormMounted: error => {
+              if (error) resumen.textContent = 'No se pudo preparar el formulario de la tarjeta';
+            },
+            onSubmit: event => {
+              event.preventDefault();
+              const datos = cardForm.getCardFormData();
+              if (!datos.token) {
+                resumen.textContent = 'Mercado Pago no pudo leer la tarjeta. Revisa los datos';
+                return;
+              }
+              cerrar({ metodoId: Number(lista.value), token: datos.token, correo: datos.cardholderEmail });
+            }
+          }
+        });
+        return true;
+      }
+
       let pedido = 0;
       async function cargarPrevia() {
         const mio = ++pedido;
         pagar.disabled = true;
+        nueva.hidden = true;
+        pedirTarjeta = false;
         resumen.textContent = 'Cargando…';
         const rp = await api('/api/pagos-proveedor/' + p.id + '/previa?metodoId=' + encodeURIComponent(lista.value));
         const previa = await rp.json().catch(() => ({}));
@@ -83,12 +162,24 @@
         resumen.innerHTML =
           'Se cobrará <strong>' + esc(formatearMonto(previa.monto)) + '</strong> a la tarjeta <strong>' + esc(previa.tarjeta) + '</strong><br>' +
           'Se paga a <strong>' + esc(previa.proveedor) + '</strong> (' + esc(previa.banco) + ' ' + esc(previa.cci) + ')<br>' + esc(aviso);
+        if (previa.pedirTarjeta) {
+          nueva.hidden = false;
+          const listo = await prepararFormulario(previa.clavePublica, previa.monto);
+          if (mio !== pedido || !listo) return;
+          pedirTarjeta = true;
+        }
         pagar.disabled = false;
       }
       lista.addEventListener('change', cargarPrevia);
+      // Sin formulario seguro (tarjeta ya guardada o cobro simulado) se envía directo
+      form.addEventListener('submit', e => {
+        if (pedirTarjeta) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!pagar.disabled) cerrar({ metodoId: Number(lista.value) });
+      }, true);
       d.addEventListener('cancel', () => cerrar(null));
       d.querySelector('#dp-cancelar').addEventListener('click', () => cerrar(null));
-      pagar.addEventListener('click', () => cerrar(Number(lista.value)));
       d.showModal();
       cargarPrevia();
     });
@@ -104,10 +195,14 @@
         mostrarAviso('Aún no hay una tarjeta real registrada. El gerente debe registrarla en Tarjeta de pago', 'error');
         return;
       }
-      const metodoId = await dialogoPago(tarjetas);
-      if (metodoId == null) return;
+      const eleccion = await dialogoPago(tarjetas);
+      if (eleccion == null) return;
       mostrarAviso('Procesando el pago…', 'info');
-      const r = await api('/api/pagos-proveedor/' + p.id + '?metodoId=' + encodeURIComponent(metodoId), { method: 'POST' });
+      const opciones = { method: 'POST' };
+      if (eleccion.token) {
+        opciones.body = JSON.stringify({ token: eleccion.token, correo: eleccion.correo });
+      }
+      const r = await api('/api/pagos-proveedor/' + p.id + '?metodoId=' + encodeURIComponent(eleccion.metodoId), opciones);
       const cuerpo = await r.json().catch(() => ({}));
       if (!r.ok) {
         mostrarAviso(cuerpo.mensaje || 'No se pudo completar el pago', 'error');

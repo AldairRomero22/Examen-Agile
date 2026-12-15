@@ -52,6 +52,7 @@ public class MercadoPagoService {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final ObjectMapper json;
     private final ProveedorMpRepository conexiones;
+    private final ProveedorTarjetaRepository vinculos;
     private final String accessToken;
     private final String publicKey;
     private final String clientId;
@@ -59,7 +60,7 @@ public class MercadoPagoService {
     private final String redirectUri;
     private final boolean habilitado;
 
-    public MercadoPagoService(ObjectMapper json, ProveedorMpRepository conexiones,
+    public MercadoPagoService(ObjectMapper json, ProveedorMpRepository conexiones, ProveedorTarjetaRepository vinculos,
                               @Value("${castillo.pago.mp.access-token:}") String accessToken,
                               @Value("${castillo.pago.mp.public-key:}") String publicKey,
                               @Value("${castillo.pago.mp.client-id:}") String clientId,
@@ -69,6 +70,7 @@ public class MercadoPagoService {
                               @Value("${castillo.demo:false}") boolean demo) {
         this.json = json;
         this.conexiones = conexiones;
+        this.vinculos = vinculos;
         this.accessToken = limpio(accessToken);
         this.publicKey = limpio(publicKey);
         this.clientId = limpio(clientId);
@@ -126,7 +128,7 @@ public class MercadoPagoService {
     /** Guarda la tarjeta en Mercado Pago a partir del token que generó el formulario seguro. */
     public TarjetaGuardada guardarTarjeta(String token, String correo) {
         exigirHabilitado();
-        String cliente = clienteDe(correo);
+        String cliente = clienteDe(correo, accessToken);
         Map<String, Object> cuerpo = new LinkedHashMap<>();
         cuerpo.put("token", token);
         Respuesta r = enviarJson("/v1/customers/" + cliente + "/cards", accessToken, null, cuerpo);
@@ -144,19 +146,33 @@ public class MercadoPagoService {
                 medio.path("id").asText(""), t.path("issuer").path("id").asText(""));
     }
 
-    /** Cobra con la tarjeta guardada, sin CVV, y el dinero llega a la cuenta de Mercado Pago del proveedor. */
-    public PasarelaPago.Cargo cobrar(MetodoPago metodo, Long proveedorId, BigDecimal monto, String descripcion, String referencia) {
+    /** Indica si la tarjeta ya está guardada en la cuenta de Mercado Pago de ese proveedor (cobro sin CVV). */
+    public boolean tarjetaVinculada(Long proveedorId, Long metodoId) {
+        return vinculos.findByProveedorIdAndMetodoPagoId(proveedorId, metodoId).isPresent();
+    }
+
+    /**
+     * Cobra y el dinero llega a la cuenta de Mercado Pago del proveedor.
+     * Si la tarjeta ya está guardada en la cuenta de ese proveedor se cobra sin CVV; si no, el primer cobro usa
+     * el token del formulario seguro (con CVV) y la tarjeta se guarda para los siguientes.
+     */
+    public PasarelaPago.Cargo cobrar(MetodoPago metodo, Long proveedorId, BigDecimal monto, String descripcion,
+                                     String referencia, String tokenNuevo, String correoNuevo) {
         exigirHabilitado();
         String acceso = accesoDelProveedor(proveedorId);
-        Respuesta r = null;
-        for (int intento = 0; intento < 2; intento++) {
-            String token = nuevoToken(metodo);
-            r = pagar(acceso, token, metodo, monto, descripcion, referencia + "-" + intento, intento == 0);
-            boolean sinCobro = r.estado() / 100 != 2 && r.cuerpo().path("id").asText("").isEmpty();
-            if (!sinCobro || r.estado() / 100 != 4) {
-                break;
-            }
-            log.warn("Mercado Pago rechazó el pago en el intento {}: {}", intento, mensajeDe(r.cuerpo(), "sin detalle"));
+        ProveedorTarjeta vinculo = vinculos.findByProveedorIdAndMetodoPagoId(proveedorId, metodo.getId()).orElse(null);
+        boolean hayToken = tokenNuevo != null && !tokenNuevo.isBlank();
+        if (vinculo == null && !hayToken) {
+            throw new NegocioException(HttpStatus.CONFLICT,
+                    "Con este proveedor es la primera vez: ingresa los datos de la tarjeta una sola vez");
+        }
+        Respuesta r;
+        if (vinculo != null) {
+            String token = nuevoToken(vinculo.getMpTarjeta(), acceso);
+            r = pagar(acceso, token, metodo, monto, descripcion, referencia, vinculo.getMpCliente(), null);
+        } else {
+            String correo = correoNuevo == null || correoNuevo.isBlank() ? metodo.getCorreo() : correoNuevo.trim();
+            r = pagar(acceso, tokenNuevo.trim(), metodo, monto, descripcion, referencia, null, correo);
         }
         JsonNode p = r.cuerpo();
         String id = p.path("id").asText("");
@@ -166,6 +182,9 @@ public class MercadoPagoService {
                     "Mercado Pago no respondió bien. Revisa tu panel de Mercado Pago antes de reintentar");
         }
         if (r.estado() / 100 == 2 && "approved".equals(estado)) {
+            if (vinculo == null) {
+                vincular(proveedorId, metodo, acceso, tokenNuevo.trim(), correoNuevo);
+            }
             return new PasarelaPago.Cargo(id, true, "Cobro aprobado");
         }
         if (r.estado() / 100 == 2 && ("in_process".equals(estado) || "pending".equals(estado) || "authorized".equals(estado))) {
@@ -175,11 +194,37 @@ public class MercadoPagoService {
         if (r.estado() / 100 == 2) {
             return new PasarelaPago.Cargo(id.isEmpty() ? null : id, false, detalle(p.path("status_detail").asText("")));
         }
+        log.warn("Mercado Pago rechazó el pago: {}", mensajeDe(p, "sin detalle"));
         return new PasarelaPago.Cargo(id.isEmpty() ? null : id, false, mensajeDe(p, "Mercado Pago no aprobó el cobro"));
     }
 
+    /** Tras el primer cobro aprobado, guarda la tarjeta en la cuenta del proveedor para cobrar sin CVV después. */
+    private void vincular(Long proveedorId, MetodoPago metodo, String acceso, String token, String correoNuevo) {
+        try {
+            String correo = correoNuevo == null || correoNuevo.isBlank() ? metodo.getCorreo() : correoNuevo.trim();
+            String cliente = clienteDe(correo, acceso);
+            Map<String, Object> cuerpo = new LinkedHashMap<>();
+            cuerpo.put("token", token);
+            Respuesta r = enviarJson("/v1/customers/" + cliente + "/cards", acceso, null, cuerpo);
+            String tarjeta = r.cuerpo().path("id").asText("");
+            if (r.estado() / 100 != 2 || tarjeta.isEmpty()) {
+                log.warn("No se pudo guardar la tarjeta en la cuenta del proveedor {}: {}", proveedorId,
+                        mensajeDe(r.cuerpo(), "sin detalle"));
+                return;
+            }
+            String ultimos4 = r.cuerpo().path("last_four_digits").asText("");
+            if (!ultimos4.isEmpty() && !ultimos4.equals(metodo.getUltimos4())) {
+                log.warn("La tarjeta ingresada no coincide con la registrada; no se guarda para el proveedor {}", proveedorId);
+                return;
+            }
+            vinculos.save(new ProveedorTarjeta(proveedorId, metodo.getId(), cliente, tarjeta));
+        } catch (RuntimeException e) {
+            log.warn("No se pudo guardar la tarjeta para el proveedor {}: {}", proveedorId, e.getMessage());
+        }
+    }
+
     private Respuesta pagar(String acceso, String token, MetodoPago metodo, BigDecimal monto, String descripcion,
-                            String clave, boolean conCliente) {
+                            String clave, String cliente, String correo) {
         Map<String, Object> cuerpo = new LinkedHashMap<>();
         cuerpo.put("transaction_amount", monto);
         cuerpo.put("token", token);
@@ -191,38 +236,39 @@ public class MercadoPagoService {
             cuerpo.put("issuer_id", emisor);
         }
         Map<String, Object> pagador = new LinkedHashMap<>();
-        if (conCliente) {
+        if (cliente != null) {
             pagador.put("type", "customer");
-            pagador.put("id", metodo.getMpCliente());
+            pagador.put("id", cliente);
         } else {
-            pagador.put("email", metodo.getCorreo());
+            pagador.put("email", correo);
         }
         cuerpo.put("payer", pagador);
         cuerpo.put("external_reference", clave);
         return enviarJson("/v1/payments", acceso, clave, cuerpo);
     }
 
-    private String nuevoToken(MetodoPago metodo) {
+    private String nuevoToken(String tarjeta, String bearer) {
         Map<String, Object> cuerpo = new LinkedHashMap<>();
-        cuerpo.put("card_id", metodo.getReferencia());
-        Respuesta r = enviarJson("/v1/card_tokens", accessToken, null, cuerpo);
+        cuerpo.put("card_id", tarjeta);
+        Respuesta r = enviarJson("/v1/card_tokens", bearer, null, cuerpo);
         String token = r.cuerpo().path("id").asText("");
         if (r.estado() / 100 != 2 || token.isEmpty()) {
+            log.warn("Mercado Pago no preparó la tarjeta guardada: {}", mensajeDe(r.cuerpo(), "sin detalle"));
             throw new NegocioException(HttpStatus.UNPROCESSABLE_ENTITY,
                     mensajeDe(r.cuerpo(), "Mercado Pago no pudo preparar la tarjeta guardada"));
         }
         return token;
     }
 
-    private String clienteDe(String correo) {
-        Respuesta existente = enviarJson("/v1/customers/search?email=" + codificar(correo), accessToken, null, null);
+    private String clienteDe(String correo, String bearer) {
+        Respuesta existente = enviarJson("/v1/customers/search?email=" + codificar(correo), bearer, null, null);
         String id = existente.cuerpo().path("results").path(0).path("id").asText("");
         if (existente.estado() / 100 == 2 && !id.isEmpty()) {
             return id;
         }
         Map<String, Object> cuerpo = new LinkedHashMap<>();
         cuerpo.put("email", correo);
-        Respuesta creado = enviarJson("/v1/customers", accessToken, null, cuerpo);
+        Respuesta creado = enviarJson("/v1/customers", bearer, null, cuerpo);
         String nuevo = creado.cuerpo().path("id").asText("");
         if (creado.estado() / 100 != 2 || nuevo.isEmpty()) {
             throw new NegocioException(HttpStatus.UNPROCESSABLE_ENTITY,
