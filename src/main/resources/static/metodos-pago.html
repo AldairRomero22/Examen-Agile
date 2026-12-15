@@ -132,6 +132,7 @@
       <input id="direccion" type="text" maxlength="100" autocomplete="off">
       <small class="error-campo" id="error-direccion" hidden></small>
 
+      <div id="campos-tarjeta">
       <label for="numero">Número de tarjeta *</label>
       <input id="numero" type="text" inputmode="numeric" maxlength="23" autocomplete="off" placeholder="0000 0000 0000 0000">
       <small class="error-campo" id="error-numero" hidden></small>
@@ -144,6 +145,8 @@
       <input id="cvv" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
       <small class="error-campo" id="error-cvv" hidden></small>
       <small class="ayuda">El CVV se usa solo ahora para registrar la tarjeta. Después los cobros se hacen sin pedirlo.</small>
+      </div>
+      <small class="ayuda" id="ayuda-culqi" hidden>Al registrar, se abre la ventana segura de Culqi para escribir la tarjeta y el CVV. Esa ventana puede mostrar S/ 1.00 como monto de ejemplo, pero no se cobra nada.</small>
 
       <div class="acciones">
         <button type="submit" class="boton boton-primario" id="guardar">Registrar tarjeta</button>

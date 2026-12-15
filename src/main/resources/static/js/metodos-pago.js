@@ -21,6 +21,11 @@
       ? 'Cobros reales con Culqi: los pagos se cargan de verdad a la tarjeta registrada.'
       : 'Modo simulado: no se cobra a ninguna tarjeta. Configura las llaves de Mercado Pago o de Culqi para cobrar de verdad.';
   modo.hidden = false;
+  if (config.proveedor === 'culqi') {
+    el('campos-tarjeta').hidden = true;
+    el('ayuda-culqi').hidden = false;
+    el('guardar').textContent = 'Ingresar tarjeta de forma segura';
+  }
 
   function luhn(numero) {
     let suma = 0;
@@ -65,14 +70,15 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)) e.correo = 'Escribe un correo válido';
     if (!/^\d{7,15}$/.test(d.telefono)) e.telefono = 'Solo números, de 7 a 15 dígitos';
     if (d.direccion.length < 5) e.direccion = 'Escribe la dirección del titular';
-    if (d.numero.length < 13 || d.numero.length > 19 || !luhn(d.numero)) e.numero = 'El número de tarjeta no es válido';
+    const conFormularioPropio = config.proveedor !== 'culqi';
+    if (conFormularioPropio && (d.numero.length < 13 || d.numero.length > 19 || !luhn(d.numero))) e.numero = 'El número de tarjeta no es válido';
     const mes = Number(d.mes);
     const ahora = new Date();
     const vence = new Date(Number(d.anio), mes, 1);
-    if (!d.mes || mes < 1 || mes > 12 || vence <= new Date(ahora.getFullYear(), ahora.getMonth(), 1)) {
+    if (conFormularioPropio && (!d.mes || mes < 1 || mes > 12 || vence <= new Date(ahora.getFullYear(), ahora.getMonth(), 1))) {
       e.vencimiento = 'Escribe un vencimiento vigente, por ejemplo 08/29';
     }
-    if (!/^\d{3,4}$/.test(d.cvv)) e.cvv = 'Debe tener 3 o 4 dígitos';
+    if (conFormularioPropio && !/^\d{3,4}$/.test(d.cvv)) e.cvv = 'Debe tener 3 o 4 dígitos';
     return e;
   }
 
@@ -84,28 +90,54 @@
     if (config.proveedor !== 'culqi') {
       return { tokenId: 'sim_' + Date.now(), ultimos4: d.numero.slice(-4), marca: marcaPor(d.numero), tipo: 'Tarjeta' };
     }
-    let respuesta;
-    try {
-      respuesta = await fetch('https://secure.culqi.com/v2/tokens', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + config.clavePublica },
-        body: JSON.stringify({
-          card_number: d.numero, cvv: d.cvv, expiration_month: d.mes, expiration_year: d.anio, email: d.correo
-        })
+    throw new Error('Pasarela no disponible');
+  }
+
+  function cargarCheckoutCulqi() {
+    return new Promise((resolver, rechazar) => {
+      if (window.Culqi) {
+        resolver();
+        return;
+      }
+      const sc = document.createElement('script');
+      sc.src = 'https://checkout.culqi.com/js/v4';
+      sc.onload = () => resolver();
+      sc.onerror = () => rechazar(new Error('No se pudo cargar la ventana segura de Culqi. Revisa tu conexión'));
+      document.head.appendChild(sc);
+    });
+  }
+
+  // Ventana segura de Culqi: la tarjeta y el CVV se escriben ahí y este sistema solo recibe el token
+  async function tokenizarCulqi() {
+    await cargarCheckoutCulqi();
+    return new Promise((resolver, rechazar) => {
+      const C = window.Culqi;
+      C.publicKey = config.clavePublica;
+      C.settings({ title: 'Registrar tarjeta', currency: 'PEN', amount: 100 });
+      C.options({
+        lang: 'es',
+        installments: false,
+        customButton: 'Registrar tarjeta',
+        paymentMethods: { tarjeta: true, yape: false, bancaMovil: false, agente: false, billetera: false, cuotealo: false }
       });
-    } catch (e) {
-      throw new Error('No se pudo conectar con Culqi. Revisa tu conexión');
-    }
-    const token = await respuesta.json().catch(() => ({}));
-    if (!respuesta.ok || !token.id) {
-      throw new Error(token.user_message || token.merchant_message || 'Culqi no aceptó la tarjeta');
-    }
-    return {
-      tokenId: token.id,
-      ultimos4: token.last_four || d.numero.slice(-4),
-      marca: (token.iin && token.iin.card_brand) || marcaPor(d.numero),
-      tipo: (token.iin && token.iin.card_type) || 'Tarjeta'
-    };
+      window.culqi = () => {
+        if (C.token) {
+          const t = C.token;
+          C.close();
+          resolver({
+            tokenId: t.id,
+            ultimos4: t.last_four || String(t.card_number || '').slice(-4),
+            marca: (t.iin && t.iin.card_brand) || 'Tarjeta',
+            tipo: (t.iin && t.iin.card_type) || 'Tarjeta'
+          });
+        } else {
+          const err = C.error || {};
+          C.close();
+          rechazar(new Error(err.user_message || err.merchant_message || 'Culqi no aceptó la tarjeta'));
+        }
+      };
+      C.open();
+    });
   }
 
   async function guardar() {
@@ -117,11 +149,21 @@
       mostrarAviso('Revisa los campos marcados', 'error');
       return;
     }
+    let t = null;
+    if (config.proveedor === 'culqi') {
+      mostrarAviso('Se abrió la ventana segura de Culqi para ingresar la tarjeta', 'info');
+      try {
+        t = await tokenizarCulqi();
+      } catch (e) {
+        mostrarAviso(e.message || 'No se pudo abrir la ventana de Culqi', 'error');
+        return;
+      }
+    }
     guardando = true;
     el('guardar').disabled = true;
     mostrarAviso('Registrando la tarjeta…', 'info');
     try {
-      const t = await tokenizar(d);
+      if (!t) t = await tokenizar(d);
       const r = await api('/api/metodos-pago', {
         method: 'POST',
         body: JSON.stringify({
