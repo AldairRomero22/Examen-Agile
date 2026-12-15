@@ -82,8 +82,7 @@ public class PagoProveedorService {
             String descripcion = "Castillo - " + deuda.getConcepto();
             String referencia = "pago-" + registro.getId();
             cargo = esMercadoPago(c.metodo())
-                    ? mercadoPago.cobrar(c.metodo(), c.proveedor().getId(), deuda.getMonto(), descripcion, referencia,
-                            primero == null ? null : primero.token(), primero == null ? null : primero.correo())
+                    ? mercadoPago.cobrar(c.metodo(), c.proveedor().getId(), deuda.getMonto(), descripcion, referencia, primero)
                     : pasarela.cobrar(c.metodo().getReferencia(), c.metodo().getCorreo(), deuda.getMonto(),
                             descripcion, referencia);
         } catch (NegocioException e) {
@@ -206,7 +205,8 @@ public class PagoProveedorService {
                          String cci, String pasarela, boolean pedirTarjeta, String clavePublica) { }
 
     /** Datos del formulario seguro de Mercado Pago, solo para el primer cobro a un proveedor. */
-    public record PrimerCobro(String token, String correo) { }
+    public record PrimerCobro(String token, String correo, String dispositivo, String documentoTipo,
+                              String documento, String titular) { }
 
     public record Vista(Long id, Long obligacionId, BigDecimal monto, String cargo, String tarjeta, String proveedor,
                         String documento, String banco, String cci, String abono, String abonoEtiqueta,

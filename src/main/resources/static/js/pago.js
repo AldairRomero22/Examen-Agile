@@ -135,7 +135,9 @@
                 resumen.textContent = 'Mercado Pago no pudo leer la tarjeta. Revisa los datos';
                 return;
               }
-              cerrar({ metodoId: Number(lista.value), token: datos.token, correo: datos.cardholderEmail });
+              cerrar({ metodoId: Number(lista.value), token: datos.token, correo: datos.cardholderEmail,
+                dispositivo: window.MP_DEVICE_SESSION_ID || '', documentoTipo: datos.identificationType,
+                documento: datos.identificationNumber, titular: document.getElementById('dpmp__cardholderName').value });
             }
           }
         });
@@ -200,7 +202,8 @@
       mostrarAviso('Procesando el pago…', 'info');
       const opciones = { method: 'POST' };
       if (eleccion.token) {
-        opciones.body = JSON.stringify({ token: eleccion.token, correo: eleccion.correo });
+        opciones.body = JSON.stringify({ token: eleccion.token, correo: eleccion.correo, dispositivo: eleccion.dispositivo,
+          documentoTipo: eleccion.documentoTipo, documento: eleccion.documento, titular: eleccion.titular });
       }
       const r = await api('/api/pagos-proveedor/' + p.id + '?metodoId=' + encodeURIComponent(eleccion.metodoId), opciones);
       const cuerpo = await r.json().catch(() => ({}));

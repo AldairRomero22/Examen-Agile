@@ -157,8 +157,10 @@ public class MercadoPagoService {
      * el token del formulario seguro (con CVV) y la tarjeta se guarda para los siguientes.
      */
     public PasarelaPago.Cargo cobrar(MetodoPago metodo, Long proveedorId, BigDecimal monto, String descripcion,
-                                     String referencia, String tokenNuevo, String correoNuevo) {
+                                     String referencia, PagoProveedorService.PrimerCobro primero) {
         exigirHabilitado();
+        String tokenNuevo = primero == null ? null : primero.token();
+        String correoNuevo = primero == null ? null : primero.correo();
         String acceso = accesoDelProveedor(proveedorId);
         ProveedorTarjeta vinculo = vinculos.findByProveedorIdAndMetodoPagoId(proveedorId, metodo.getId()).orElse(null);
         boolean hayToken = tokenNuevo != null && !tokenNuevo.isBlank();
@@ -169,10 +171,10 @@ public class MercadoPagoService {
         Respuesta r;
         if (vinculo != null) {
             String token = nuevoToken(vinculo.getMpTarjeta(), acceso);
-            r = pagar(acceso, token, metodo, monto, descripcion, referencia, vinculo.getMpCliente(), null);
+            r = pagar(acceso, token, metodo, monto, descripcion, referencia, vinculo.getMpCliente(), null, null);
         } else {
             String correo = correoNuevo == null || correoNuevo.isBlank() ? metodo.getCorreo() : correoNuevo.trim();
-            r = pagar(acceso, tokenNuevo.trim(), metodo, monto, descripcion, referencia, null, correo);
+            r = pagar(acceso, tokenNuevo.trim(), metodo, monto, descripcion, referencia, null, correo, primero);
         }
         JsonNode p = r.cuerpo();
         String id = p.path("id").asText("");
@@ -224,7 +226,7 @@ public class MercadoPagoService {
     }
 
     private Respuesta pagar(String acceso, String token, MetodoPago metodo, BigDecimal monto, String descripcion,
-                            String clave, String cliente, String correo) {
+                            String clave, String cliente, String correo, PagoProveedorService.PrimerCobro datos) {
         Map<String, Object> cuerpo = new LinkedHashMap<>();
         cuerpo.put("transaction_amount", monto);
         cuerpo.put("token", token);
@@ -241,10 +243,32 @@ public class MercadoPagoService {
             pagador.put("id", cliente);
         } else {
             pagador.put("email", correo);
+            if (datos != null && notBlank(datos.documento())) {
+                Map<String, Object> identificacion = new LinkedHashMap<>();
+                identificacion.put("type", notBlank(datos.documentoTipo()) ? datos.documentoTipo() : "DNI");
+                identificacion.put("number", datos.documento().trim());
+                pagador.put("identification", identificacion);
+            }
+            if (datos != null && notBlank(datos.titular())) {
+                String[] partes = datos.titular().trim().split("\\s+", 2);
+                pagador.put("first_name", recortar(partes[0], 60));
+                if (partes.length > 1) {
+                    pagador.put("last_name", recortar(partes[1], 60));
+                }
+            }
         }
         cuerpo.put("payer", pagador);
         cuerpo.put("external_reference", clave);
-        return enviarJson("/v1/payments", acceso, clave, cuerpo);
+        Map<String, Object> articulo = new LinkedHashMap<>();
+        articulo.put("id", "deuda");
+        articulo.put("title", recortar(descripcion, 100));
+        articulo.put("quantity", 1);
+        articulo.put("unit_price", monto);
+        Map<String, Object> adicional = new LinkedHashMap<>();
+        adicional.put("items", java.util.List.of(articulo));
+        cuerpo.put("additional_info", adicional);
+        String dispositivo = datos == null ? null : datos.dispositivo();
+        return enviarJson("/v1/payments", acceso, clave, cuerpo, notBlank(dispositivo) ? dispositivo.trim() : null);
     }
 
     private String nuevoToken(String tarjeta, String bearer) {
@@ -363,6 +387,14 @@ public class MercadoPagoService {
     }
 
     private Respuesta enviarJson(String ruta, String bearer, String clave, Object cuerpo) {
+        return enviarJson(ruta, bearer, clave, cuerpo, null);
+    }
+
+    private static boolean notBlank(String t) {
+        return t != null && !t.isBlank();
+    }
+
+    private Respuesta enviarJson(String ruta, String bearer, String clave, Object cuerpo, String dispositivo) {
         try {
             HttpRequest.Builder peticion = HttpRequest.newBuilder(URI.create(API + ruta))
                     .timeout(Duration.ofSeconds(30))
@@ -370,6 +402,9 @@ public class MercadoPagoService {
                     .header("Accept", "application/json");
             if (clave != null) {
                 peticion.header("X-Idempotency-Key", clave);
+            }
+            if (dispositivo != null) {
+                peticion.header("X-meli-session-id", dispositivo);
             }
             if (cuerpo == null) {
                 peticion.GET();
