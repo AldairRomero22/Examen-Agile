@@ -30,16 +30,14 @@
     <div id="aviso" class="aviso" hidden></div>
 
     <form id="formulario" class="formulario" novalidate>
-      <label for="mes">Mes (el último del periodo) *</label>
-      <input id="mes" type="month">
-
-      <label for="periodo">Periodo *</label>
+      <label for="periodo">Periodo del reporte *</label>
       <select id="periodo">
-        <option value="1">Solo ese mes</option>
-        <option value="3">Últimos 3 meses (hasta ese mes)</option>
-        <option value="12">Últimos 12 meses (hasta ese mes)</option>
+        <option value="1">Último mes</option>
+        <option value="3">Últimos 3 meses</option>
+        <option value="12">Último año</option>
       </select>
-      <small class="ayuda">Los periodos largos salen en un solo PDF, con las páginas de cada mes que tenga deudas.</small>
+      <div class="caja-datos" id="rango" role="status"></div>
+      <small class="ayuda">Siempre cuenta hasta el mes actual. Los periodos largos salen en un solo PDF, con las páginas de cada mes que tenga deudas.</small>
 
       <div class="acciones">
         <button type="submit" class="boton boton-primario" id="enviar">Enviar por correo</button>
