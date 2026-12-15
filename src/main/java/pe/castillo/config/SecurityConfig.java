@@ -38,8 +38,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/obligaciones/**", "/api/comprobantes/**", "/api/documentos/**",
                         "/api/prestamos/**").hasRole("ASISTENTE")
                 .requestMatchers("/obligacion-nueva.html", "/comprobante-subir.html", "/prestamo-nuevo.html").hasRole("ASISTENTE")
-                .requestMatchers("/reporte.html", "/metodos-pago.html", "/proveedores.html").hasRole("GERENTE")
-                .requestMatchers("/api/reportes/**", "/api/metodos-pago/**", "/api/proveedores/**").hasRole("GERENTE")
+                .requestMatchers("/reporte.html", "/metodos-pago.html").hasRole("GERENTE")
+                .requestMatchers("/api/reportes/**", "/api/metodos-pago/**").hasRole("GERENTE")
+                // Los proveedores (cuenta bancaria y conexión con Mercado Pago) los registra el asistente
+                .requestMatchers("/proveedores.html", "/api/proveedores/**").hasRole("ASISTENTE")
                 .requestMatchers(HttpMethod.POST, "/api/pagos-proveedor/abonos/**").hasRole("GERENTE")
                 .anyRequest().authenticated())
             .formLogin(form -> form

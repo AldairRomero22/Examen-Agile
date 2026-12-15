@@ -896,3 +896,40 @@ html.con-animaciones .contenido { animation: none; }   /* GSAP se encarga de la 
   .cat-fila { grid-template-columns: 1fr auto; }
   .cat-barra { grid-column: 1 / -1; order: 3; }
 }
+
+/* ---------- Registro de tarjeta (Mercado Pago) ---------- */
+.formulario-tarjeta { max-width: 680px; }
+.nota-segura {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin-bottom: 4px;
+  background: var(--estado-verificacion); border: 1px solid var(--carbon); border-radius: 8px;
+  font-size: .88rem; line-height: 1.5;
+}
+.nota-segura svg { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.grupo-titulo {
+  margin: 26px 0 0; padding-bottom: 8px; border-bottom: 1px solid var(--linea);
+  font-family: var(--fuente-titulo); font-size: 1rem; font-weight: 600;
+}
+.fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.fila-campos > div { display: flex; flex-direction: column; min-width: 0; }
+.campo-mp {
+  height: 46px; padding: 0 12px; display: flex; align-items: center; overflow: hidden;
+  border: 1px solid var(--carbon); border-radius: 8px; background: var(--blanco);
+}
+.campo-mp:focus-within { box-shadow: var(--sombra); }
+.campo-mp > * { width: 100%; }
+
+/* ---------- Tarjetas registradas ---------- */
+.tarjetas-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; padding: 20px; }
+.tarjeta-visual {
+  display: flex; flex-direction: column; gap: 12px; min-height: 170px; padding: 16px;
+  border: 1px solid var(--carbon); border-radius: 12px; box-shadow: var(--sombra); color: #fff;
+  background: linear-gradient(135deg, #2b3230 0%, var(--carbon) 100%);
+}
+.tarjeta-visual.predeterminada { background: linear-gradient(135deg, #1f7d77 0%, var(--carbon) 100%); }
+.tarjeta-visual .tv-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tarjeta-visual .tv-marca { font-family: var(--fuente-titulo); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: .85rem; }
+.tarjeta-visual .tv-numero { font-family: var(--fuente-titulo); font-size: 1.2rem; letter-spacing: .1em; white-space: nowrap; }
+.tarjeta-visual .tv-datos { display: flex; justify-content: space-between; gap: 8px; font-size: .82rem; opacity: .85; }
+.tarjeta-visual .tv-pie { margin-top: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.tarjeta-visual .insignia { color: var(--carbon); }
+@media (max-width: 560px) { .fila-campos { grid-template-columns: 1fr; } }

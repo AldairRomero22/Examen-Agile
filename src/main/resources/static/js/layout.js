@@ -40,7 +40,7 @@ async function iniciarPagina(activa) {
       '<a href="/prestamos.html" data-pagina="prestamos">' + iconos.prestamos + '<span>Préstamos</span></a>' +
       '<a href="/reporte.html" data-pagina="reporte" class="solo-gerente">' + iconos.reporte + '<span>Reporte</span></a>' +
       '<a href="/metodos-pago.html" data-pagina="metodos-pago" class="solo-gerente">' + iconos.tarjeta + '<span>Tarjeta de pago</span></a>' +
-      '<a href="/proveedores.html" data-pagina="proveedores" class="solo-gerente">' + iconos.proveedores + '<span>Proveedores</span></a>' +
+      '<a href="/proveedores.html" data-pagina="proveedores" class="solo-asistente">' + iconos.proveedores + '<span>Proveedores</span></a>' +
       '<a href="/obligacion-nueva.html" data-pagina="obligacion" class="solo-asistente">' + iconos.obligacion + '<span>Nueva obligación</span></a>' +
     '</nav>' +
     '<div class="usuario">' +

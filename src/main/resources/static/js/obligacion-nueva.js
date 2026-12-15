@@ -88,6 +88,51 @@
   });
   el('beneficiario').addEventListener('change', completarRuc);
 
+  // ----- Categoría Proveedores: al escribir un RUC o DNI registrado en Proveedores se completa el nombre -----
+  const rProv = await api('/api/proveedores');
+  const proveedores = rProv.ok ? await rProv.json() : [];
+  const esProveedores = () => {
+    const c = categorias.find(x => String(x.id) === el('categoriaId').value);
+    return !!c && c.nombre.toLowerCase() === 'proveedores';
+  };
+  const proveedorDe = doc => proveedores.find(p => p.documento === doc) || null;
+  const proveedorPorNombre = nombre => {
+    const k = Reglas.empresa(nombre);
+    return k ? proveedores.find(p => Reglas.empresa(p.nombre) === k) || null : null;
+  };
+  function avisoProveedor(html) {
+    const caja = el('aviso-proveedor');
+    caja.hidden = !html;
+    caja.innerHTML = html ? '<span>' + html + '</span>' : '';
+  }
+  function completarProveedor() {
+    const ruc = el('ruc').value.trim();
+    if (!esProveedores() || !/^(\d{8}|\d{11})$/.test(ruc)) {
+      avisoProveedor('');
+      return;
+    }
+    const p = proveedorDe(ruc);
+    if (p) {
+      el('beneficiario').value = p.nombre;
+      marcarError('beneficiario', '');
+      revisarRuc();
+      avisoProveedor('Proveedor registrado: <strong>' + esc(p.nombre) + '</strong> · ' + esc(p.banco) + '. ' +
+        (p.mpConectado ? 'Ya conectó su Mercado Pago.' : 'Aún no conectó su Mercado Pago: envíale el enlace desde Proveedores.'));
+    } else {
+      avisoProveedor('Este ' + (ruc.length === 11 ? 'RUC' : 'DNI') + ' no está registrado como proveedor. ' +
+        '<a href="/proveedores.html">Regístralo en Proveedores</a> para poder pagarlo con tarjeta.');
+    }
+  }
+  el('ruc').addEventListener('input', completarProveedor);
+  el('categoriaId').addEventListener('change', completarProveedor);
+  el('beneficiario').addEventListener('change', () => {
+    if (esProveedores() && !el('ruc').value.trim()) {
+      const p = proveedorPorNombre(el('beneficiario').value);
+      if (p) el('ruc').value = p.documento;
+    }
+    completarProveedor();
+  });
+
   // ----- Nombre parecido a uno ya registrado: solo se avisa ("¿Quisiste decir…?"), el asistente decide -----
   function revisarNombre() {
     const parecido = Reglas.nombreParecido(el('beneficiario').value, destinatarios);

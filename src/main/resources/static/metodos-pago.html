@@ -36,48 +36,58 @@
         <span class="lista-contador" id="contador"></span>
       </div>
       <div id="vacio" class="vacio" hidden>Aún no hay tarjetas registradas. Agrega la primera con el formulario de abajo.</div>
-      <div class="tabla-envoltorio" id="envoltorio" hidden>
-        <table class="tabla tabla-movil">
-          <thead>
-            <tr><th>Alias</th><th>Tarjeta</th><th>Tipo</th><th>Estado</th><th>Acciones</th></tr>
-          </thead>
-          <tbody id="filas"></tbody>
-        </table>
+      <div id="envoltorio" hidden>
+        <div class="tarjetas-lista" id="filas"></div>
       </div>
     </section>
 
-    <form id="form-checkout" class="formulario" hidden novalidate>
+    <form id="form-checkout" class="formulario formulario-tarjeta" hidden novalidate>
       <div class="modulo-cabecera">
         <div>
-          <span class="etiqueta-seccion">Nueva tarjeta · Mercado Pago</span>
+          <span class="etiqueta-seccion">Nueva tarjeta</span>
           <h2>Registrar una tarjeta</h2>
+        </div>
+        <span class="paso">Mercado Pago</span>
+      </div>
+
+      <div class="nota-segura" role="note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <div><strong>Registro seguro.</strong> Los datos de la tarjeta los recibe Mercado Pago directamente; este sistema nunca los guarda. El CVV se pide solo esta vez, y después cada pago se hace con un clic.</div>
+      </div>
+
+      <h3 class="grupo-titulo">1 · Cómo la reconocerás</h3>
+      <label for="mp-alias">Alias de la tarjeta *</label>
+      <input id="mp-alias" type="text" maxlength="60" autocomplete="off" placeholder="Por ejemplo Tarjeta de la empresa">
+
+      <h3 class="grupo-titulo">2 · Datos de la tarjeta</h3>
+      <label>Número de tarjeta *</label>
+      <div id="form-checkout__cardNumber" class="campo-mp"></div>
+      <div class="fila-campos">
+        <div>
+          <label>Vencimiento (MM/AA) *</label>
+          <div id="form-checkout__expirationDate" class="campo-mp"></div>
+        </div>
+        <div>
+          <label>Código de seguridad (CVV) *</label>
+          <div id="form-checkout__securityCode" class="campo-mp"></div>
         </div>
       </div>
 
-      <label for="mp-alias">Alias *</label>
-      <input id="mp-alias" type="text" maxlength="60" autocomplete="off" placeholder="Por ejemplo Tarjeta de la empresa">
-
-      <label>Número de tarjeta *</label>
-      <div id="form-checkout__cardNumber" class="campo-mp"></div>
-
-      <label>Vencimiento (MM/AA) *</label>
-      <div id="form-checkout__expirationDate" class="campo-mp"></div>
-
-      <label>Código de seguridad (CVV) *</label>
-      <div id="form-checkout__securityCode" class="campo-mp"></div>
-      <small class="ayuda">El CVV lo recibe Mercado Pago, no este sistema. Se usa solo ahora; después los cobros se hacen sin pedirlo.</small>
-
-      <label for="form-checkout__cardholderName">Nombre del titular, como figura en la tarjeta *</label>
-      <input id="form-checkout__cardholderName" type="text" maxlength="60" autocomplete="off">
-
+      <h3 class="grupo-titulo">3 · Datos del titular</h3>
+      <label for="form-checkout__cardholderName">Nombre como figura en la tarjeta *</label>
+      <input id="form-checkout__cardholderName" type="text" maxlength="60" autocomplete="off" placeholder="Por ejemplo KEVIN RUJEL">
+      <div class="fila-campos">
+        <div>
+          <label for="form-checkout__identificationType">Tipo de documento *</label>
+          <select id="form-checkout__identificationType"></select>
+        </div>
+        <div>
+          <label for="form-checkout__identificationNumber">Número de documento *</label>
+          <input id="form-checkout__identificationNumber" type="text" inputmode="numeric" maxlength="20" autocomplete="off">
+        </div>
+      </div>
       <label for="form-checkout__cardholderEmail">Correo del titular *</label>
-      <input id="form-checkout__cardholderEmail" type="email" maxlength="120" autocomplete="off">
-
-      <label for="form-checkout__identificationType">Tipo de documento *</label>
-      <select id="form-checkout__identificationType"></select>
-
-      <label for="form-checkout__identificationNumber">Número de documento *</label>
-      <input id="form-checkout__identificationNumber" type="text" inputmode="numeric" maxlength="20" autocomplete="off">
+      <input id="form-checkout__cardholderEmail" type="email" maxlength="120" autocomplete="off" placeholder="correo@ejemplo.com">
 
       <div hidden>
         <select id="form-checkout__issuer"></select>
@@ -87,6 +97,7 @@
       <div class="acciones">
         <button type="submit" class="boton boton-primario" id="guardar-mp">Registrar tarjeta</button>
       </div>
+      <small class="ayuda">Puedes tener hasta 5 tarjetas. La primera queda como predeterminada: es la que se cobra al pagar a un proveedor.</small>
     </form>
 
     <form id="formulario" class="formulario" novalidate>

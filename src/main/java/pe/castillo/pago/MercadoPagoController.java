@@ -23,7 +23,7 @@ public class MercadoPagoController {
         this.proveedores = proveedores;
     }
 
-    /** Solo el gerente: genera el enlace que se le envía al proveedor. */
+    /** Solo el asistente: genera el enlace que se le envía al proveedor. */
     @GetMapping("/api/proveedores/{id}/mp/enlace")
     public Map<String, String> enlace(@PathVariable Long id) {
         Proveedor proveedor = proveedores.findByIdAndActivoTrue(id)

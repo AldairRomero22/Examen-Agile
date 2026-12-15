@@ -158,16 +158,16 @@
     el('vacio').hidden = lista.length > 0;
     el('envoltorio').hidden = lista.length === 0;
     el('filas').innerHTML = lista.map(m =>
-      '<tr>' +
-        '<td data-label="Alias">' + esc(m.alias) + '</td>' +
-        '<td data-label="Tarjeta">' + esc(m.marca) + ' •••• ' + esc(m.ultimos4) + '</td>' +
-        '<td data-label="Tipo">' + esc(m.tipo) + '</td>' +
-        '<td data-label="Estado">' + (m.predeterminado ? '<span class="insignia">Predeterminada</span>' : '—') + '</td>' +
-        '<td data-label="Acciones">' +
-          (m.predeterminado ? '' : '<button type="button" class="boton boton-secundario boton-chico" data-accion="predeterminado" data-id="' + m.id + '">Usar por defecto</button> ') +
+      '<article class="tarjeta-visual' + (m.predeterminado ? ' predeterminada' : '') + '">' +
+        '<div class="tv-cabecera"><span class="tv-marca">' + esc(m.marca) + '</span>' +
+          (m.predeterminado ? '<span class="insignia">Predeterminada</span>' : '') + '</div>' +
+        '<div class="tv-numero">•••• •••• •••• ' + esc(m.ultimos4) + '</div>' +
+        '<div class="tv-datos"><span>' + esc(m.alias) + '</span><span>' + esc(m.tipo) + '</span></div>' +
+        '<div class="tv-pie">' +
+          (m.predeterminado ? '' : '<button type="button" class="boton boton-secundario boton-chico" data-accion="predeterminado" data-id="' + m.id + '">Usar por defecto</button>') +
           '<button type="button" class="boton boton-secundario boton-chico" data-accion="desactivar" data-id="' + m.id + '">Desactivar</button>' +
-        '</td>' +
-      '</tr>').join('');
+        '</div>' +
+      '</article>').join('');
   }
 
   el('filas').addEventListener('click', async e => {

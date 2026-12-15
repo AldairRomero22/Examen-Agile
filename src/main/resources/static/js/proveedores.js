@@ -1,6 +1,6 @@
 (async () => {
   const yo = await iniciarPagina('proveedores');
-  if (yo.rol !== 'GERENTE') {
+  if (yo.rol !== 'ASISTENTE') {
     window.location.href = '/acceso-denegado.html';
     return;
   }

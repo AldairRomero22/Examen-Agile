@@ -143,7 +143,7 @@ public class PagoProveedorService {
         Proveedor proveedor = documento == null ? null : proveedores.findByDocumentoAndActivoTrue(documento).orElse(null);
         if (proveedor == null) {
             throw new NegocioException(HttpStatus.CONFLICT, "«" + o.getBeneficiarioNombre()
-                    + "» no tiene cuenta bancaria registrada. El gerente debe agregarlo en Proveedores");
+                    + "» no tiene cuenta bancaria registrada. El asistente debe agregarlo en Proveedores");
         }
         if (esMercadoPago(metodo)) {
             if (!mercadoPago.habilitado()) {
