@@ -38,6 +38,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/obligaciones/**", "/api/comprobantes/**", "/api/documentos/**",
                         "/api/prestamos/**").hasRole("ASISTENTE")
                 .requestMatchers("/obligacion-nueva.html", "/comprobante-subir.html", "/prestamo-nuevo.html").hasRole("ASISTENTE")
+                // El asistente también puede enviar el reporte por correo (siempre al correo fijo)
+                .requestMatchers(HttpMethod.POST, "/api/reportes/enviar").hasAnyRole("GERENTE", "ASISTENTE")
+                .requestMatchers("/reporte-enviar.html").hasRole("ASISTENTE")
                 .requestMatchers("/reporte.html", "/metodos-pago.html").hasRole("GERENTE")
                 .requestMatchers("/api/reportes/**", "/api/metodos-pago/**").hasRole("GERENTE")
                 // Los proveedores (cuenta bancaria y conexión con Mercado Pago) los registra el asistente

@@ -28,22 +28,36 @@ public class ReporteController {
     }
 
     @GetMapping("/mensual.pdf")
-    public ResponseEntity<byte[]> descargar(@RequestParam(required = false) String mes) {
+    public ResponseEntity<byte[]> descargar(@RequestParam(required = false) String mes,
+                                            @RequestParam(required = false) Integer meses) {
         YearMonth elegido = mesDe(mes);
+        int periodo = periodoDe(meses);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename("reporte-" + elegido + ".pdf").build().toString())
-                .body(reportes.generarPdf(elegido));
+                .body(reportes.generarPdf(elegido, periodo));
     }
 
     @PostMapping("/enviar")
-    public Enviado enviar(@RequestParam(required = false) String mes) {
+    public Enviado enviar(@RequestParam(required = false) String mes, @RequestParam(required = false) Integer meses) {
         YearMonth elegido = mesDe(mes);
-        return new Enviado(elegido.toString(), reportes.enviar(elegido, true));
+        int periodo = periodoDe(meses);
+        return new Enviado(elegido.toString(), periodo, reportes.enviar(elegido, periodo, true));
     }
 
-    public record Enviado(String mes, String destino) { }
+    public record Enviado(String mes, int meses, String destino) { }
+
+    /** Solo se permite un mes, un trimestre o un año. */
+    private static int periodoDe(Integer meses) {
+        if (meses == null) {
+            return 1;
+        }
+        if (meses != 1 && meses != 3 && meses != 12) {
+            throw new NegocioException(HttpStatus.BAD_REQUEST, "El periodo debe ser 1, 3 o 12 meses");
+        }
+        return meses;
+    }
 
     private static YearMonth mesDe(String mes) {
         if (mes == null || mes.isBlank()) {

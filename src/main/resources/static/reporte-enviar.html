@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Castillo · Enviar reporte</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/img/favicon-192.png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+  <header id="barra"></header>
+
+  <main class="contenido">
+    <section class="encabezado-editorial">
+      <div>
+        <span class="etiqueta-seccion"><span class="cuadro">C</span> Castillo · Enviar reporte</span>
+        <h1>Enviar reporte</h1>
+        <p>Envía por correo el reporte de deudas en PDF. Siempre llega al correo configurado por la empresa.</p>
+      </div>
+    </section>
+
+    <div class="motivo-almena" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><b></b></div>
+
+    <div id="aviso" class="aviso" hidden></div>
+
+    <form id="formulario" class="formulario" novalidate>
+      <label for="mes">Mes (el último del periodo) *</label>
+      <input id="mes" type="month">
+
+      <label for="periodo">Periodo *</label>
+      <select id="periodo">
+        <option value="1">Solo ese mes</option>
+        <option value="3">Últimos 3 meses (hasta ese mes)</option>
+        <option value="12">Últimos 12 meses (hasta ese mes)</option>
+      </select>
+      <small class="ayuda">Los periodos largos salen en un solo PDF, con las páginas de cada mes que tenga deudas.</small>
+
+      <div class="acciones">
+        <button type="submit" class="boton boton-primario" id="enviar">Enviar por correo</button>
+      </div>
+    </form>
+  </main>
+
+  <script src="/js/vendor/gsap.min.js"></script>
+  <script src="/js/vendor/ScrollTrigger.min.js"></script>
+  <script src="/js/vendor/lenis.min.js"></script>
+  <script src="/js/animaciones.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/reporte-enviar.js"></script>
+</body>
+</html>

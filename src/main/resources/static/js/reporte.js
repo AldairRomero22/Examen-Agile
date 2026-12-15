@@ -186,7 +186,8 @@
 
   function actualizarEnvio() {
     const x = resumen.find(z => z.mes === elegido);
-    const sinDeudas = !x || x.items.length === 0;
+    const periodo = Number(document.getElementById('detalle-periodo').value) || 1;
+    const sinDeudas = periodo === 1 && (!x || x.items.length === 0);
     enviar.disabled = enviando || sinDeudas;
     enviar.textContent = enviando ? 'Enviando…' : 'Enviar por correo';
     enviar.title = sinDeudas ? 'Este mes no tiene deudas: no hay nada que enviar' : '';
@@ -273,17 +274,21 @@
     if (e.key === 'Escape' && !emergente.hidden && !cerrarEmergente.hidden) emergente.hidden = true;
   });
 
+  document.getElementById('detalle-periodo').addEventListener('change', actualizarEnvio);
+
   enviar.addEventListener('click', async () => {
     if (!elegido || enviar.disabled) return;
     const mesElegido = elegido;
+    const periodo = Number(document.getElementById('detalle-periodo').value) || 1;
+    const texto = periodo === 1 ? nombreMes(mesElegido) : 'los ' + periodo + ' meses hasta ' + nombreMes(mesElegido).toLowerCase();
     enviando = true;
     actualizarEnvio();
-    emergentePantalla('cargando', 'Enviando correo…', 'Generando el reporte de ' + nombreMes(mesElegido) + ' y enviándolo.');
+    emergentePantalla('cargando', 'Enviando correo…', 'Generando el reporte de ' + texto + ' y enviándolo.');
     try {
-      const respuesta = await api('/api/reportes/enviar?mes=' + mesElegido, { method: 'POST' });
+      const respuesta = await api('/api/reportes/enviar?mes=' + mesElegido + '&meses=' + periodo, { method: 'POST' });
       const cuerpo = await respuesta.json().catch(() => ({}));
       if (respuesta.ok) {
-        emergentePantalla('ok', 'Correo enviado', 'El reporte de ' + nombreMes(mesElegido) + ' se envió a ' + cuerpo.destino + '.');
+        emergentePantalla('ok', 'Correo enviado', 'El reporte de ' + texto + ' se envió a ' + cuerpo.destino + '.');
       } else {
         emergentePantalla('error', 'No se pudo enviar', cuerpo.mensaje || 'Intenta de nuevo en unos minutos.');
       }
