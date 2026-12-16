@@ -110,6 +110,17 @@ function textoDias(dias) {
   return 'vence en ' + n + ' ' + d;
 }
 
+/** "10 días" de atraso, o "—" si no está vencida. */
+function textoAtraso(o) {
+  const n = Number(o.diasAtraso) || 0;
+  return n > 0 ? n + (n === 1 ? ' día' : ' días') : '—';
+}
+
+/** Mora estimada de una deuda vencida, o "—". */
+function textoMora(o) {
+  return Number(o.mora) > 0 ? formatearMonto(o.mora) : '—';
+}
+
 /** Suma montos sin errores de decimales (trabaja en céntimos). */
 function sumarMontos(lista) {
   return lista.reduce((total, o) => total + Math.round(Number(o.monto) * 100), 0) / 100;

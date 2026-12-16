@@ -69,7 +69,7 @@ public class ObligacionController {
         if ("todos".equalsIgnoreCase(mes)) {
             LocalDate hoy = Fechas.hoy();
             return obligaciones.findByActivoTrueOrderByFechaVencimientoAscIdAsc().stream()
-                    .map(o -> ObligacionResumen.de(o, hoy))
+                    .map(o -> ObligacionResumen.de(o, hoy, moras))
                     .toList();
         }
         YearMonth ym;
@@ -83,7 +83,7 @@ public class ObligacionController {
                 .findByActivoTrueAndFechaVencimientoBetweenOrderByFechaVencimientoAscIdAsc(
                         ym.atDay(1), ym.atEndOfMonth())
                 .stream()
-                .map(o -> ObligacionResumen.de(o, hoy))
+                .map(o -> ObligacionResumen.de(o, hoy, moras))
                 .toList();
     }
 
@@ -92,7 +92,7 @@ public class ObligacionController {
     public List<ObligacionResumen> urgentes() {
         LocalDate hoy = Fechas.hoy();
         return obligaciones.buscarUrgentes(hoy.plusDays(DIAS_POR_VENCER)).stream()
-                .map(o -> ObligacionResumen.de(o, hoy))
+                .map(o -> ObligacionResumen.de(o, hoy, moras))
                 .toList();
     }
 
@@ -216,7 +216,7 @@ public class ObligacionController {
         Obligacion guardada = obligaciones.save(new Obligacion(
                 form.concepto().trim().replaceAll("\\s+", " "), categoria, aQuien, ruc, form.monto(),
                 form.fechaVencimiento(), observacion, usuarioId));
-        return ObligacionResumen.de(guardada, Fechas.hoy());
+        return ObligacionResumen.de(guardada, Fechas.hoy(), moras);
     }
 
     /**

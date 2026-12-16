@@ -87,7 +87,10 @@
         '<td data-label="Categoría">' + esc(o.categoria) + '</td>' +
         '<td data-label="A quién se paga">' + esc(o.beneficiario) + '</td>' +
         '<td data-label="Vence">' + formatearFecha(o.fechaVencimiento) + '</td>' +
+        '<td data-label="Atraso">' + textoAtraso(o) + '</td>' +
         '<td data-label="Monto" class="num">' + formatearMonto(o.monto) + '</td>' +
+        '<td data-label="Mora" class="num">' + textoMora(o) + '</td>' +
+        '<td data-label="Total a pagar" class="num"><strong>' + formatearMonto(o.total) + '</strong></td>' +
         '<td data-label="Estado">' + insigniaEstado(o.estado, o.estadoEtiqueta) + '</td>' +
       '</tr>').join('');
     document.querySelectorAll('#filas .fila-click').forEach(fila => {
