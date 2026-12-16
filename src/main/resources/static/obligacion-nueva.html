@@ -94,11 +94,13 @@
         <a class="boton boton-secundario boton-chico" href="/prestamo-nuevo.html">Ir a Préstamos</a>
       </div>
 
+      <div id="bloque-ruc" hidden>
       <label for="ruc">RUC o DNI de a quién se paga *</label>
       <input id="ruc" type="text" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="RUC de 11 dígitos o DNI de 8">
       <small class="error-campo" id="error-ruc" hidden></small>
       <div class="sugerencia-nombre" id="aviso-proveedor" role="status" hidden></div>
       <small class="ayuda">Con la categoría Proveedores, el nombre se completa solo al escribir el RUC o DNI de un proveedor registrado. Un RUC pertenece a una sola empresa.</small>
+      </div>
 
       <label for="beneficiario">A quién se paga *</label>
       <input id="beneficiario" type="text" maxlength="150" list="lista-destinatarios" autocomplete="off"

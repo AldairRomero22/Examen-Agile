@@ -148,7 +148,15 @@
     }
   }
   el('ruc').addEventListener('input', completarProveedor);
+  // El RUC o DNI solo se pide con la categoría Proveedores
+  function mostrarRuc() {
+    const ver = esProveedores();
+    el('bloque-ruc').hidden = !ver;
+    if (!ver) { el('ruc').value = ''; marcarError('ruc', ''); }
+  }
+  el('categoriaId').addEventListener('change', mostrarRuc);
   el('categoriaId').addEventListener('change', completarProveedor);
+  el('formulario').addEventListener('reset', () => setTimeout(mostrarRuc, 0));
   el('formulario').addEventListener('reset', () => setTimeout(completarProveedor, 0));
 
   // ----- Nombre parecido a uno ya registrado: solo se avisa ("¿Quisiste decir…?"), el asistente decide -----
@@ -342,7 +350,7 @@
         hayErrores = true;
       }
     };
-    ['concepto', 'categoriaId', 'beneficiario', 'ruc', 'monto', 'fechaVencimiento'].forEach(pedir);
+    ['concepto', 'categoriaId', 'beneficiario', 'monto', 'fechaVencimiento'].concat(esProveedores() ? ['ruc'] : []).forEach(pedir);
     if (nombreCategoria() === Reglas.CATEGORIA_PRESTAMOS) { marcarError('categoriaId', MENSAJE_PRESTAMO); hayErrores = true; }
     const conceptoMal = el('concepto').value.trim() !== '' && Reglas.concepto(el('concepto').value);
     if (conceptoMal) { marcarError('concepto', conceptoMal); hayErrores = true; }
@@ -352,7 +360,7 @@
       marcarError('ruc', 'No está registrado como proveedor. Regístralo en Proveedores para poder pagarlo con tarjeta');
       hayErrores = true;
     }
-    if (el('ruc').value.trim() !== '') {
+    if (esProveedores() && el('ruc').value.trim() !== '') {
       const rucMal = Reglas.documento(el('ruc').value) || revisarRuc();
       if (rucMal) { marcarError('ruc', rucMal); hayErrores = true; }
     }
@@ -387,7 +395,7 @@
           concepto: el('concepto').value.trim(),
           categoriaId: Number(el('categoriaId').value),
           beneficiario: el('beneficiario').value.trim().replace(/\s+/g, ' '),
-          ruc: el('ruc').value.trim(),
+          ruc: esProveedores() ? el('ruc').value.trim() : null,
           monto: monto,
           fechaVencimiento: el('fechaVencimiento').value,
           observacion: el('observacion').value.trim() || null,

@@ -173,7 +173,6 @@ public class ObligacionController {
         Map<String, String> errores = new LinkedHashMap<>();
         ValidacionException.agregar(errores, "concepto", Reglas.concepto(form.concepto()));
         ValidacionException.agregar(errores, "beneficiario", Reglas.nombre(form.beneficiario()));
-        ValidacionException.agregar(errores, "ruc", Reglas.documento(form.ruc()));
         ValidacionException.agregar(errores, "fechaVencimiento", Reglas.vencimiento(form.fechaVencimiento(), Fechas.hoy()));
         ValidacionException.agregar(errores, "confirmaEmpresa", Boolean.TRUE.equals(form.confirmaEmpresa())
                 ? null : "Confirma que esta deuda es de " + empresa.nombre());
@@ -187,12 +186,22 @@ public class ObligacionController {
             throw new NegocioException(HttpStatus.BAD_REQUEST,
                     "Los préstamos no se registran aquí. Regístralos en el apartado Préstamos, con su cronograma de cuotas", "categoriaId");
         }
+        // El RUC o DNI solo se pide con la categoría Proveedores
+        boolean esProveedores = "Proveedores".equalsIgnoreCase(categoria.getNombre());
+        String ruc = esProveedores && form.ruc() != null && !form.ruc().isBlank() ? form.ruc().trim() : null;
+        if (esProveedores) {
+            Map<String, String> erroresRuc = new LinkedHashMap<>();
+            ValidacionException.agregar(erroresRuc, "ruc",
+                    ruc == null ? "Obligatorio" : Reglas.documento(ruc));
+            ValidacionException.lanzarSiHay(erroresRuc);
+        }
         String aQuien = form.beneficiario().trim().replaceAll("\\s+", " ");
-        String ruc = form.ruc().trim();
 
         // Un RUC es de una sola empresa y una empresa tiene un solo RUC (pedido del Product Owner).
         // Si la empresa ya existe escrita de otra forma ("HIDRANDINA S.A."), se guarda con el nombre ya registrado.
-        aQuien = nombreSegunRuc(obligaciones, aQuien, ruc);
+        if (ruc != null) {
+            aQuien = nombreSegunRuc(obligaciones, aQuien, ruc);
+        }
 
         // No se permite registrar dos veces lo mismo (ver avisoDuplicada)
         avisoDuplicada(obligaciones, aQuien, form.concepto(), form.monto(), form.fechaVencimiento())

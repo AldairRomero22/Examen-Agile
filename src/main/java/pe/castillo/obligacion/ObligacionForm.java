@@ -23,8 +23,7 @@ public record ObligacionForm(
         @Size(max = 150, message = "Máximo 150 caracteres")
         String beneficiario,
 
-        /** RUC (empresa, 11 dígitos) o DNI (persona, 8 dígitos) de a quién se paga. */
-        @NotBlank(message = "Obligatorio")
+        /** RUC (empresa, 11 dígitos) o DNI (persona, 8 dígitos) de a quién se paga: solo se pide con la categoría Proveedores. */
         String ruc,
 
         @NotNull(message = "Obligatorio")
