@@ -64,6 +64,28 @@
       <ul class="alertas-lista" id="alertas-lista"></ul>
     </section>
 
+    <!-- Detalle de lo pendiente: mes actual y meses anteriores (o el mes elegido) -->
+    <section class="alertas alertas-tranquilo" id="pendientes-detalle">
+      <div class="alertas-cabecera">
+        <div class="alertas-titulo">
+          <h2 id="pendientes-titulo">Pendientes del mes actual y anteriores</h2>
+          <span class="contador-alertas" id="pendientes-contador" hidden></span>
+        </div>
+        <a href="/pagos.html" id="pendientes-ver" hidden>Ver todos</a>
+      </div>
+      <p class="alertas-resumen" id="pendientes-vacio" hidden>No tienes pagos pendientes</p>
+      <div class="tabla-envoltorio" id="pendientes-envoltorio" hidden>
+        <table class="tabla tabla-movil">
+          <thead>
+            <tr>
+              <th>Concepto</th><th>A quién se paga</th><th>Vence</th><th class="num">Monto</th><th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="pendientes-filas"></tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- Cuotas próximas de préstamos de capital (solo consulta; se oculta si no hay préstamos) -->
     <section class="alertas alertas-tranquilo cuotas-prestamo" id="cuotas-prestamo" hidden>
       <div class="alertas-cabecera">

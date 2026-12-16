@@ -120,7 +120,41 @@
     const mes = campoMes.value;
     lista = pendientesDe(todos, mes);
     pintarResumen();
+    pintarPendientes();
     document.getElementById('ir-pagos').href = '/pagos.html' + (mes ? '?mes=' + encodeURIComponent(mes) : '');
+  }
+
+  // Tabla de pendientes: los más antiguos primero (los de meses anteriores y luego los del mes actual)
+  const FILAS_PENDIENTES = 8;
+  function pintarPendientes() {
+    const mes = campoMes.value;
+    document.getElementById('pendientes-titulo').textContent = mes
+      ? 'Pendientes de ' + nombreMes(mes).toLowerCase()
+      : 'Pendientes del mes actual y anteriores';
+    const ordenados = lista.slice().sort((a, b) =>
+      String(a.fechaVencimiento).localeCompare(String(b.fechaVencimiento)) || a.id - b.id);
+    const visibles = ordenados.slice(0, FILAS_PENDIENTES);
+    const contador = document.getElementById('pendientes-contador');
+    contador.textContent = ordenados.length + (ordenados.length === 1 ? ' pago' : ' pagos') + ' · ' + formatearMonto(sumarMontos(ordenados));
+    contador.hidden = ordenados.length === 0;
+    const ver = document.getElementById('pendientes-ver');
+    ver.href = '/pagos.html' + (mes ? '?mes=' + encodeURIComponent(mes) : '');
+    ver.hidden = ordenados.length <= FILAS_PENDIENTES;
+    document.getElementById('pendientes-vacio').hidden = ordenados.length > 0;
+    document.getElementById('pendientes-envoltorio').hidden = ordenados.length === 0;
+    document.getElementById('pendientes-filas').innerHTML = visibles.map(o =>
+      '<tr class="fila-click" data-id="' + o.id + '" tabindex="0">' +
+        '<td data-label="Concepto"><a href="/pago.html?id=' + o.id + '">' + esc(o.concepto) + '</a></td>' +
+        '<td data-label="A quién se paga">' + esc(o.beneficiario) + '</td>' +
+        '<td data-label="Vence">' + formatearFecha(o.fechaVencimiento) + '</td>' +
+        '<td data-label="Monto" class="num">' + formatearMonto(o.monto) + '</td>' +
+        '<td data-label="Estado">' + insigniaEstado(o.estado, o.estadoEtiqueta) + '</td>' +
+      '</tr>').join('');
+    document.querySelectorAll('#pendientes-filas .fila-click').forEach(fila => {
+      const abrir = () => { window.location.href = '/pago.html?id=' + fila.dataset.id; };
+      fila.addEventListener('click', abrir);
+      fila.addEventListener('keydown', e => { if (e.key === 'Enter') abrir(); });
+    });
   }
 
   // Criterio 1: total del mes y, por estado, cantidad y suma
