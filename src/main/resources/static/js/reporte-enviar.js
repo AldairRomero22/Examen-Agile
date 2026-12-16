@@ -22,26 +22,18 @@
     return { anio, mes };
   }
 
-  // Opciones: periodos que terminan en el mes actual, y cada uno de los últimos 12 meses por separado
-  const opciones = ['<optgroup label="Periodos">',
-    '<option value="p:1">Último mes</option>',
-    '<option value="p:3">Últimos 3 meses</option>',
-    '<option value="p:12">Último año</option>',
-    '</optgroup>', '<optgroup label="Un mes en específico">'];
-  for (let i = 0; i < 12; i++) {
-    let anio = anioActual;
-    let mes = mesActual - i;
-    while (mes < 1) { mes += 12; anio--; }
-    const nombre = MESES[mes - 1].charAt(0).toUpperCase() + MESES[mes - 1].slice(1) + ' ' + anio;
-    opciones.push('<option value="m:' + claveMes(anio, mes) + '">' + nombre + '</option>');
-  }
-  opciones.push('</optgroup>');
-  el('periodo').innerHTML = opciones.join('');
+  // Un mes en específico: calendario de meses, desde enero del año pasado hasta el mes actual
+  const entrada = el('mes-elegido');
+  entrada.max = claveMes(anioActual, mesActual);
+  entrada.min = claveMes(anioActual - 1, 1);
+  entrada.value = entrada.max;
 
   /** Lo elegido, como lo pide el servidor: el mes final y cuántos meses. */
   function eleccion() {
-    const [tipo, valor] = el('periodo').value.split(':');
-    return tipo === 'm' ? { mes: valor, meses: 1 } : { mes: claveMes(anioActual, mesActual), meses: Number(valor) };
+    if (el('periodo').value === 'm') {
+      return { mes: /^\d{4}-\d{2}$/.test(entrada.value) ? entrada.value : entrada.max, meses: 1 };
+    }
+    return { mes: claveMes(anioActual, mesActual), meses: Number(el('periodo').value.split(':')[1]) };
   }
 
   function pintarRango() {
@@ -59,7 +51,11 @@
       : MESES[inicio.mes - 1] + ' de ' + inicio.anio + ' a ' + MESES[fin.mes - 1] + ' de ' + fin.anio;
     el('rango').innerHTML = 'Se enviará el reporte de <strong>' + texto + '</strong>';
   }
-  el('periodo').addEventListener('change', pintarRango);
+  el('periodo').addEventListener('change', () => {
+    el('bloque-mes').hidden = el('periodo').value !== 'm';
+    pintarRango();
+  });
+  entrada.addEventListener('change', pintarRango);
   pintarRango();
 
   el('formulario').addEventListener('submit', async e => {
