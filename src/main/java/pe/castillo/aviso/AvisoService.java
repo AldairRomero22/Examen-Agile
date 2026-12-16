@@ -28,8 +28,10 @@ import pe.castillo.obligacion.ObligacionResumen;
 public class AvisoService {
 
     private static final Logger log = LoggerFactory.getLogger(AvisoService.class);
-    private static final int HORA_INICIO = 8;
-    private static final int HORA_FIN = 21;
+    @org.springframework.beans.factory.annotation.Value("${castillo.avisos.hora-inicio:0}")
+    private int horaInicio;
+    @org.springframework.beans.factory.annotation.Value("${castillo.avisos.hora-fin:24}")
+    private int horaFin;
     private static final int MAXIMO_INDIVIDUALES = 3;
     private static final Set<String> SIN_AVISO = Set.of("PAGADO", "EN_ESPERA", "EN_VERIFICACION");
 
@@ -77,7 +79,7 @@ public class AvisoService {
     @Scheduled(cron = "0 */10 * * * *", zone = "America/Lima")
     public void programado() {
         int hora = LocalTime.now(Fechas.LIMA).getHour();
-        if (hora < HORA_INICIO || hora >= HORA_FIN) {
+        if (hora < horaInicio || hora >= horaFin) {
             return;
         }
         avisarAhora();
