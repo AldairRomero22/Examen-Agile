@@ -37,16 +37,10 @@ public final class Reglas {
         return null;
     }
 
-    /** DNI de 8 dígitos o RUC de 11 con prefijo y dígito verificador correctos. */
+    /** DNI de 8 dígitos o RUC de 11: solo se revisa que sean números de esa longitud (sin prefijo ni dígito verificador). */
     public static String documento(String valor) {
         String v = valor == null ? "" : valor.trim();
-        if (!v.matches("\\d{8}|\\d{11}")) {
-            return "Debe tener 8 dígitos (DNI) u 11 (RUC), solo números";
-        }
-        if (v.length() == 8) {
-            return v.chars().distinct().count() == 1 ? "El DNI no es válido" : null;
-        }
-        return rucValido(v) ? null : "El RUC no es válido: revisa los números (debe empezar con 10, 15, 16, 17 o 20)";
+        return v.matches("\\d{8}|\\d{11}") ? null : "Debe tener 8 dígitos (DNI) u 11 (RUC), solo números";
     }
 
     static boolean rucValido(String ruc) {

@@ -26,8 +26,7 @@ const Reglas = (() => {
   function documento(v) {
     v = (v || '').trim();
     if (!/^(\d{8}|\d{11})$/.test(v)) return 'Debe tener 8 dígitos (DNI) u 11 (RUC), solo números';
-    if (v.length === 8) return /^(\d)\1{7}$/.test(v) ? 'El DNI no es válido' : null;
-    return rucValido(v) ? null : 'El RUC no es válido: revisa los números (debe empezar con 10, 15, 16, 17 o 20)';
+    return null;
   }
 
   function banco(v) {

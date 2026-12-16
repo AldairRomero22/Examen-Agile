@@ -212,6 +212,15 @@ body.pagina-login { padding-left: 0; }
   outline: none; box-shadow: var(--sombra);
 }
 .formulario textarea { resize: vertical; min-height: 84px; }
+/* Bloque de un campo que aparece o se oculta según lo elegido */
+.bloque-campo:not([hidden]) { display: flex; flex-direction: column; }
+.bloque-campo .ayuda { margin-top: 6px; font-size: .8rem; line-height: 1.4; }
+.bloque-proveedor:not([hidden]) {
+  margin-top: 18px; padding: 16px 18px 14px; background: var(--marfil);
+  border: 1px solid var(--carbon); border-radius: 10px;
+}
+.bloque-proveedor label { margin-top: 0 !important; }
+.bloque-proveedor input { background: var(--blanco); }
 .enlace-chico { font-size: .85rem; margin-top: 8px; font-weight: 500; }
 .acciones { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
 .caja-datos {
