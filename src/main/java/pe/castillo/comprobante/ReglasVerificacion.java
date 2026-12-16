@@ -25,19 +25,31 @@ public final class ReglasVerificacion {
 
     /** Calcula las cuatro reglas. "operacionUsada" y "archivoUsado" vienen de consultar la base. */
     public static List<Regla> evaluar(BigDecimal montoObligacion, BigDecimal montoEnviado, LocalDate fechaEnviada,
-                                      String nroOperacion, boolean operacionUsada, boolean archivoUsado, LocalDate hoy) {
-        return construir(montoObligacion.compareTo(montoEnviado) == 0,
+                                      String nroOperacion, boolean operacionUsada, boolean archivoUsado, LocalDate hoy,
+                                      BigDecimal mora) {
+        BigDecimal conMora = montoObligacion.add(mora);
+        boolean montoOk = montoObligacion.compareTo(montoEnviado) == 0 || conMora.compareTo(montoEnviado) == 0;
+        return construir(montoOk,
                 !fechaEnviada.isAfter(hoy),
                 !operacionUsada,
                 !archivoUsado,
-                montoObligacion, montoEnviado, fechaEnviada, nroOperacion, hoy);
+                montoObligacion, montoEnviado, fechaEnviada, nroOperacion, hoy, mora);
+    }
+
+    public static List<Regla> construir(boolean montoOk, boolean fechaOk, boolean operacionOk, boolean archivoOk,
+                                        BigDecimal montoObligacion, BigDecimal montoEnviado, LocalDate fechaEnviada,
+                                        String nroOperacion, LocalDate hoy) {
+        return construir(montoOk, fechaOk, operacionOk, archivoOk, montoObligacion, montoEnviado, fechaEnviada,
+                nroOperacion, hoy, BigDecimal.ZERO);
     }
 
     /** Arma las cuatro reglas a partir de si cumplieron o no (también sirve para mostrar una verificación ya guardada). */
     public static List<Regla> construir(boolean montoOk, boolean fechaOk, boolean operacionOk, boolean archivoOk,
                                         BigDecimal montoObligacion, BigDecimal montoEnviado, LocalDate fechaEnviada,
-                                        String nroOperacion, LocalDate hoy) {
-        String esperadoMonto = soles(montoObligacion);
+                                        String nroOperacion, LocalDate hoy, BigDecimal mora) {
+        String esperadoMonto = mora.signum() > 0
+                ? soles(montoObligacion) + " o " + soles(montoObligacion.add(mora)) + " (con mora)"
+                : soles(montoObligacion);
         String recibidoMonto = soles(montoEnviado);
         String yaUsado = "Este comprobante ya se usó en otro pago";
         return List.of(

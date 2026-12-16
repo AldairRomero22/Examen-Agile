@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 
 /**
  * HU-06: todo lo que muestra el detalle de un pago (beneficiario = a quién se paga, en texto).
+ * Mora: solo si está Vencido; interés simple sobre el monto con la tasa anual configurada (referencial).
  * HU-10: si está en espera, la nota del gerente, quién la puso y cuándo; y si fue liberado, quién y cuándo.
  */
 public record ObligacionDetalle(
@@ -27,5 +28,8 @@ public record ObligacionDetalle(
         String esperaPor,
         OffsetDateTime esperaEn,
         String liberadoPor,
-        OffsetDateTime liberadoEn) {
+        OffsetDateTime liberadoEn,
+        long diasAtraso,
+        BigDecimal moraEstimada,
+        BigDecimal tasaMoraAnual) {
 }

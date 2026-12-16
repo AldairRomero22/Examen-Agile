@@ -46,12 +46,15 @@ public class ObligacionController {
     private final CategoriaRepository categorias;
     private final UsuarioRepository usuarios;
     private final Empresa empresa;
+    private final MoraService moras;
 
     public ObligacionController(ObligacionRepository obligaciones,
                                 CategoriaRepository categorias,
                                 UsuarioRepository usuarios,
-                                Empresa empresa) {
+                                Empresa empresa,
+                                MoraService moras) {
         this.empresa = empresa;
+        this.moras = moras;
         this.obligaciones = obligaciones;
         this.categorias = categorias;
         this.usuarios = usuarios;
@@ -132,6 +135,9 @@ public class ObligacionController {
     private ObligacionDetalle detalleDe(Obligacion o) {
         LocalDate hoy = Fechas.hoy();
         EstadoMostrado estado = EstadoMostrado.de(o, hoy);
+        long diasAtraso = estado == EstadoMostrado.VENCIDO ? moras.diasAtraso(o.getFechaVencimiento(), hoy) : 0;
+        BigDecimal mora = estado == EstadoMostrado.VENCIDO
+                ? moras.mora(o.getMonto(), o.getFechaVencimiento(), hoy) : BigDecimal.ZERO;
         return new ObligacionDetalle(
                 o.getId(),
                 o.getConcepto(),
@@ -151,7 +157,10 @@ public class ObligacionController {
                 o.isEnEspera() ? nombreUsuario(o.getEsperaPor()) : null,
                 o.isEnEspera() ? o.getEsperaEn() : null,
                 o.isEnEspera() ? null : nombreUsuario(o.getLiberadoPor()),
-                o.isEnEspera() ? null : o.getLiberadoEn());
+                o.isEnEspera() ? null : o.getLiberadoEn(),
+                diasAtraso,
+                mora,
+                moras.tasaAnual());
     }
 
     /**

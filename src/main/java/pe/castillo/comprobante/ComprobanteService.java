@@ -19,6 +19,7 @@ import pe.castillo.config.NegocioException;
 import pe.castillo.lector.LecturaVoucher;
 import pe.castillo.lector.LectorNoDisponibleException;
 import pe.castillo.lector.LectorVoucher;
+import pe.castillo.obligacion.MoraService;
 import pe.castillo.obligacion.Obligacion;
 import pe.castillo.obligacion.ObligacionRepository;
 import pe.castillo.usuario.UsuarioRepository;
@@ -41,14 +42,17 @@ public class ComprobanteService {
     private final ObligacionRepository obligaciones;
     private final UsuarioRepository usuarios;
     private final LectorVoucher lector;
+    private final MoraService moras;
 
     public ComprobanteService(ComprobanteRepository comprobantes, VerificacionRepository verificaciones,
-                              ObligacionRepository obligaciones, UsuarioRepository usuarios, LectorVoucher lector) {
+                              ObligacionRepository obligaciones, UsuarioRepository usuarios, LectorVoucher lector,
+                              MoraService moras) {
         this.comprobantes = comprobantes;
         this.verificaciones = verificaciones;
         this.obligaciones = obligaciones;
         this.usuarios = usuarios;
         this.lector = lector;
+        this.moras = moras;
     }
 
     // =====================================================================
@@ -155,7 +159,8 @@ public class ComprobanteService {
         boolean archivoUsado = comprobantes.existsByHashSha256AndEstadoAndObligacionIdNot(
                 c.getHashSha256(), "APROBADO", o.getId());
         List<ReglasVerificacion.Regla> reglas = ReglasVerificacion.evaluar(
-                o.getMonto(), monto, fecha, nro, operacionUsada, archivoUsado, hoy);
+                o.getMonto(), monto, fecha, nro, operacionUsada, archivoUsado, hoy,
+                moras.mora(o.getMonto(), o.getFechaVencimiento(), fecha));
         boolean pagado = ReglasVerificacion.todasCumplen(reglas);
 
         OffsetDateTime ahora = OffsetDateTime.now(Fechas.LIMA);
@@ -206,7 +211,8 @@ public class ComprobanteService {
             reglas = ReglasVerificacion.construir(
                     v.isReglaMonto(), v.isReglaFecha(), v.isReglaOperacion(), v.isReglaArchivo(),
                     o.getMonto(), c.getMontoEnviado(), c.getFechaEnviada(), c.getNroOperacionEnviado(),
-                    v.getVerificadoEn().atZoneSameInstant(Fechas.LIMA).toLocalDate());
+                    v.getVerificadoEn().atZoneSameInstant(Fechas.LIMA).toLocalDate(),
+                    moras.mora(o.getMonto(), o.getFechaVencimiento(), c.getFechaEnviada()));
         }
 
         return new ComprobanteVista(

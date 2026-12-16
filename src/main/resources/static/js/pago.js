@@ -163,6 +163,7 @@
           : previa.pasarela === 'culqi' ? 'Cobro real.' : 'Cobro simulado: no se carga a ninguna tarjeta.';
         resumen.innerHTML =
           'Se cobrará <strong>' + esc(formatearMonto(previa.monto)) + '</strong> a la tarjeta <strong>' + esc(previa.tarjeta) + '</strong><br>' +
+          (previa.mora > 0 ? 'Incluye la deuda ' + esc(formatearMonto(previa.capital)) + ' + mora ' + esc(formatearMonto(previa.mora)) + '<br>' : '') +
           'Se paga a <strong>' + esc(previa.proveedor) + '</strong> (' + esc(previa.banco) + ' ' + esc(previa.cci) + ')<br>' + esc(aviso);
         if (previa.pedirTarjeta) {
           nueva.hidden = false;
@@ -248,6 +249,15 @@
     el('concepto').textContent = p.concepto;
     el('estado').innerHTML = insigniaEstado(p.estado, p.estadoEtiqueta);
     el('monto').textContent = formatearMonto(p.monto);
+    // Mora estimada (referencial): solo en pagos vencidos
+    const mora = el('mora');
+    if (p.diasAtraso > 0) {
+      mora.textContent = p.diasAtraso + (p.diasAtraso === 1 ? ' día' : ' días') + ' de atraso · mora estimada ' +
+        formatearMonto(p.moraEstimada) + ' (' + p.tasaMoraAnual + '% anual simple, referencial)';
+      mora.hidden = false;
+    } else {
+      mora.hidden = true;
+    }
     const pendiente = ['POR_PAGAR', 'POR_VENCER', 'VENCIDO'].includes(p.estado);
     el('vencimiento').textContent = formatearFecha(p.fechaVencimiento) + (pendiente ? ' · ' + textoDias(p.diasParaVencer) : '');
     el('categoria').textContent = p.categoria;
@@ -273,6 +283,7 @@
   function pintarTarjeta(t) {
     el('tarjeta-datos').textContent = t.tarjeta;
     el('tarjeta-cargo').textContent = t.cargo || '—';
+    el('tarjeta-monto').textContent = formatearMonto(t.monto) + (t.mora > 0 ? ' (incluye mora de ' + formatearMonto(t.mora) + ')' : '');
     el('tarjeta-proveedor').textContent = t.proveedor;
     el('tarjeta-destino').textContent = t.banco + ' · CCI ' + t.cci;
     el('caja-tarjeta').hidden = false;

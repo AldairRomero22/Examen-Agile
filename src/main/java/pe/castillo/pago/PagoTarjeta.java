@@ -27,6 +27,9 @@ public class PagoTarjeta {
     @Column(nullable = false, updatable = false, precision = 12, scale = 2)
     private BigDecimal monto;
 
+    @Column(nullable = false, updatable = false, precision = 12, scale = 2)
+    private BigDecimal mora = BigDecimal.ZERO;
+
     @Column(nullable = false, length = 12)
     private String estado = "PROCESANDO";
 
@@ -75,6 +78,12 @@ public class PagoTarjeta {
     public Long getObligacionId() { return obligacionId; }
     public Long getMetodoPagoId() { return metodoPagoId; }
     public BigDecimal getMonto() { return monto; }
+    public BigDecimal getMora() { return mora; }
+
+    /** Parte del monto cobrado que es mora (se fija antes de guardar el pago). */
+    public void incluirMora(BigDecimal mora) {
+        this.mora = mora;
+    }
     public String getEstado() { return estado; }
     public String getCargoRef() { return cargoRef; }
     public String getMensaje() { return mensaje; }

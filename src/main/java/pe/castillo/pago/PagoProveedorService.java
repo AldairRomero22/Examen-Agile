@@ -1,6 +1,7 @@
 package pe.castillo.pago;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -16,6 +17,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import pe.castillo.config.Fechas;
 import pe.castillo.config.NegocioException;
+import pe.castillo.obligacion.EstadoMostrado;
+import pe.castillo.obligacion.MoraService;
 import pe.castillo.obligacion.Obligacion;
 import pe.castillo.obligacion.ObligacionRepository;
 
@@ -32,18 +35,20 @@ public class PagoProveedorService {
     private final PagoTarjetaRepository pagos;
     private final PasarelaPago pasarela;
     private final MercadoPagoService mercadoPago;
+    private final MoraService moras;
     private final TransactionTemplate transaccion;
 
     public PagoProveedorService(ObligacionRepository obligaciones, MetodoPagoRepository metodos,
                                 ProveedorRepository proveedores, PagoTarjetaRepository pagos,
                                 PasarelaPago pasarela, MercadoPagoService mercadoPago,
-                                PlatformTransactionManager gestor) {
+                                MoraService moras, PlatformTransactionManager gestor) {
         this.obligaciones = obligaciones;
         this.metodos = metodos;
         this.proveedores = proveedores;
         this.pagos = pagos;
         this.pasarela = pasarela;
         this.mercadoPago = mercadoPago;
+        this.moras = moras;
         this.transaccion = new TransactionTemplate(gestor);
     }
 
@@ -57,11 +62,12 @@ public class PagoProveedorService {
 
     public Previa previa(Long obligacionId, Long metodoId) {
         Contexto c = contexto(obligacionId, metodoId);
-        return new Previa(c.obligacion().getId(), c.obligacion().getMonto(), etiquetaTarjeta(c.metodo()),
+        return new Previa(c.obligacion().getId(), c.total(), etiquetaTarjeta(c.metodo()),
                 c.proveedor().getNombre(), c.proveedor().getBanco(), enmascarar(c.proveedor().getCci()),
                 esMercadoPago(c.metodo()) ? "mercadopago" : pasarela.nombre(),
                 esMercadoPago(c.metodo()) && !mercadoPago.tarjetaVinculada(c.proveedor().getId(), c.metodo().getId()),
-                esMercadoPago(c.metodo()) ? mercadoPago.clavePublica() : null);
+                esMercadoPago(c.metodo()) ? mercadoPago.clavePublica() : null,
+                c.obligacion().getMonto(), c.mora());
     }
 
     public Vista pagar(Long obligacionId, Long usuarioId, Long metodoId, PrimerCobro primero) {
@@ -70,9 +76,11 @@ public class PagoProveedorService {
 
         PagoTarjeta registro;
         try {
-            registro = pagos.saveAndFlush(new PagoTarjeta(deuda.getId(), c.metodo().getId(), deuda.getMonto(),
+            PagoTarjeta nuevo = new PagoTarjeta(deuda.getId(), c.metodo().getId(), c.total(),
                     c.proveedor().getNombre(), c.proveedor().getDocumento(), c.proveedor().getBanco(),
-                    c.proveedor().getCci(), usuarioId));
+                    c.proveedor().getCci(), usuarioId);
+            nuevo.incluirMora(c.mora());
+            registro = pagos.saveAndFlush(nuevo);
         } catch (DataIntegrityViolationException e) {
             throw new NegocioException(HttpStatus.CONFLICT, "Este pago ya se está procesando o ya fue pagado");
         }
@@ -82,8 +90,8 @@ public class PagoProveedorService {
             String descripcion = "Castillo - " + deuda.getConcepto();
             String referencia = "pago-" + registro.getId();
             cargo = esMercadoPago(c.metodo())
-                    ? mercadoPago.cobrar(c.metodo(), c.proveedor().getId(), deuda.getMonto(), descripcion, referencia, primero)
-                    : pasarela.cobrar(c.metodo().getReferencia(), c.metodo().getCorreo(), deuda.getMonto(),
+                    ? mercadoPago.cobrar(c.metodo(), c.proveedor().getId(), c.total(), descripcion, referencia, primero)
+                    : pasarela.cobrar(c.metodo().getReferencia(), c.metodo().getCorreo(), c.total(),
                             descripcion, referencia);
         } catch (NegocioException e) {
             if (e.getEstado() != HttpStatus.GATEWAY_TIMEOUT) {
@@ -162,7 +170,11 @@ public class PagoProveedorService {
                         + "» aún no conectó su Mercado Pago. En Proveedores, copia su enlace y envíaselo");
             }
         }
-        return new Contexto(o, metodo, proveedor);
+        // Si la deuda ya venció, se cobra el monto más la mora estimada hasta hoy
+        LocalDate hoy = Fechas.hoy();
+        BigDecimal mora = EstadoMostrado.de(o, hoy) == EstadoMostrado.VENCIDO
+                ? moras.mora(o.getMonto(), o.getFechaVencimiento(), hoy) : BigDecimal.ZERO;
+        return new Contexto(o, metodo, proveedor, mora);
     }
 
     private List<MetodoPago> disponibles() {
@@ -197,12 +209,17 @@ public class PagoProveedorService {
         return "•••• " + cci.substring(cci.length() - 4);
     }
 
-    private record Contexto(Obligacion obligacion, MetodoPago metodo, Proveedor proveedor) { }
+    private record Contexto(Obligacion obligacion, MetodoPago metodo, Proveedor proveedor, BigDecimal mora) {
+        BigDecimal total() {
+            return obligacion.getMonto().add(mora);
+        }
+    }
 
     public record TarjetaOpcion(Long id, String alias, String etiqueta, boolean predeterminada) { }
 
     public record Previa(Long obligacionId, BigDecimal monto, String tarjeta, String proveedor, String banco,
-                         String cci, String pasarela, boolean pedirTarjeta, String clavePublica) { }
+                         String cci, String pasarela, boolean pedirTarjeta, String clavePublica,
+                         BigDecimal capital, BigDecimal mora) { }
 
     /** Datos del formulario seguro de Mercado Pago, solo para el primer cobro a un proveedor. */
     public record PrimerCobro(String token, String correo, String dispositivo, String documentoTipo,
@@ -210,12 +227,12 @@ public class PagoProveedorService {
 
     public record Vista(Long id, Long obligacionId, BigDecimal monto, String cargo, String tarjeta, String proveedor,
                         String documento, String banco, String cci, String abono, String abonoEtiqueta,
-                        OffsetDateTime creadoEn) {
+                        OffsetDateTime creadoEn, BigDecimal mora) {
 
         static Vista de(PagoTarjeta p, String tarjeta) {
             return new Vista(p.getId(), p.getObligacionId(), p.getMonto(), p.getCargoRef(), tarjeta,
                     p.getDestinoNombre(), p.getDestinoDocumento(), p.getDestinoBanco(), p.getDestinoCci(),
-                    p.getAbono(), "ABONADO".equals(p.getAbono()) ? "Abonado" : "Por abonar", p.getCreadoEn());
+                    p.getAbono(), "ABONADO".equals(p.getAbono()) ? "Abonado" : "Por abonar", p.getCreadoEn(), p.getMora());
         }
     }
 }
