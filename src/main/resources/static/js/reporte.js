@@ -48,21 +48,6 @@
   document.getElementById('subtitulo-reporte').textContent =
     'Total de deudas de ' + nombreMes(meses[0]).toLowerCase() + ' a ' + nombreMes(meses[11]).toLowerCase() + '. Toca un mes para ver su detalle.';
 
-  const suma = clave => redondear(resumen.reduce((t, x) => t + x[clave], 0));
-  const cantidad = resumen.reduce((t, x) => t + x.items.length, 0);
-  const mayor = resumen.reduce((p, x) => (x.total > p.total ? x : p), resumen[0]);
-  const porcentajePagado = suma('total') > 0 ? Math.round(suma('pagado') * 100 / suma('total')) : 0;
-
-  document.getElementById('cifras').innerHTML = [
-    ['Total del último año', formatearMonto(suma('total')), plural(cantidad, 'deuda', 'deudas')],
-    ['Pagado', formatearMonto(suma('pagado')), porcentajePagado + '% del total'],
-    ['Pendiente', formatearMonto(redondear(suma('pendiente') + suma('vencido'))), suma('vencido') > 0 ? formatearMonto(suma('vencido')) + ' vencido' : (100 - porcentajePagado) + '% del total'],
-    ['Mes más alto', mayor.total > 0 ? nombreMes(mayor.mes) : '—', mayor.total > 0 ? formatearMonto(mayor.total) : 'Sin deudas']
-  ].map(([etiqueta, valor, sub]) =>
-    '<div class="cifra"><span class="cifra-etiqueta">' + esc(etiqueta) + '</span>' +
-    '<span class="cifra-valor">' + esc(valor) + '</span>' +
-    '<span class="cifra-sub">' + esc(sub) + '</span></div>').join('');
-
   const compacto = v => (v >= 1000
     ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k'
     : String(Math.round(v)));
