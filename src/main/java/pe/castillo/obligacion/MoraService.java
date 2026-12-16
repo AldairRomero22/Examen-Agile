@@ -25,6 +25,11 @@ public class MoraService {
         return tasaAnual;
     }
 
+    /** La mora corre mientras la deuda siga sin pagarse y ya pasó su fecha: Vencida u Observada (voucher rechazado). */
+    public boolean corre(EstadoMostrado estado) {
+        return estado == EstadoMostrado.VENCIDO || estado == EstadoMostrado.OBSERVADO;
+    }
+
     public long diasAtraso(LocalDate vencimiento, LocalDate hasta) {
         return Math.max(0, ChronoUnit.DAYS.between(vencimiento, hasta));
     }

@@ -172,7 +172,7 @@ public class PagoProveedorService {
         }
         // Si la deuda ya venció, se cobra el monto más la mora estimada hasta hoy
         LocalDate hoy = Fechas.hoy();
-        BigDecimal mora = EstadoMostrado.de(o, hoy) == EstadoMostrado.VENCIDO
+        BigDecimal mora = moras.corre(EstadoMostrado.de(o, hoy))
                 ? moras.mora(o.getMonto(), o.getFechaVencimiento(), hoy) : BigDecimal.ZERO;
         return new Contexto(o, metodo, proveedor, mora);
     }

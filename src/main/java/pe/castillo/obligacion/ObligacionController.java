@@ -135,8 +135,8 @@ public class ObligacionController {
     private ObligacionDetalle detalleDe(Obligacion o) {
         LocalDate hoy = Fechas.hoy();
         EstadoMostrado estado = EstadoMostrado.de(o, hoy);
-        long diasAtraso = estado == EstadoMostrado.VENCIDO ? moras.diasAtraso(o.getFechaVencimiento(), hoy) : 0;
-        BigDecimal mora = estado == EstadoMostrado.VENCIDO
+        long diasAtraso = moras.corre(estado) ? moras.diasAtraso(o.getFechaVencimiento(), hoy) : 0;
+        BigDecimal mora = moras.corre(estado)
                 ? moras.mora(o.getMonto(), o.getFechaVencimiento(), hoy) : BigDecimal.ZERO;
         return new ObligacionDetalle(
                 o.getId(),
