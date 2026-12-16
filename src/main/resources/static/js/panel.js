@@ -27,7 +27,6 @@
 
   if (params.has('registrado')) mostrarAviso('Obligación registrada correctamente', 'ok');
 
-  await cargarAlertas();
   await cargarCuotasPrestamo();
 
   await cargarTodos();
@@ -72,40 +71,6 @@
     caja.hidden = false;
   }
 
-  async function cargarAlertas() {
-    const r = await api('/api/obligaciones/urgentes');
-    if (!r.ok) return;
-    const urgentes = await r.json();
-    const resumen = document.getElementById('alertas-resumen');
-    const ul = document.getElementById('alertas-lista');
-    const caja = document.getElementById('alertas');
-
-    if (urgentes.length === 0) {
-      caja.classList.add('alertas-tranquilo');
-      resumen.textContent = 'No tienes pagos urgentes';
-      ul.innerHTML = '';
-      return;
-    }
-    const n = urgentes.length;
-    resumen.textContent = n + (n === 1 ? ' pago urgente' : ' pagos urgentes') + ' · ' + formatearMonto(sumarMontos(urgentes));
-    const contador = document.getElementById('contador-alertas');
-    contador.textContent = n + (n === 1 ? ' alerta' : ' alertas');
-    contador.hidden = false;
-    document.getElementById('ver-todos').hidden = false;
-
-    ul.innerHTML = urgentes.slice(0, 5).map(o =>
-      '<li><a class="alerta alerta-' + (o.estado === 'VENCIDO' ? 'vencido' : 'por-vencer') + '" href="/pago.html?id=' + o.id + '">' +
-        '<span class="alerta-icono">' + (o.estado === 'VENCIDO' ? ICONOS.VENCIDO : ICONOS.POR_VENCER) + '</span>' +
-        '<span class="alerta-texto">' +
-          '<span class="alerta-concepto">' + esc(o.concepto) + '</span>' +
-          '<span class="alerta-sub">' + esc(o.beneficiario) + '</span>' +
-        '</span>' +
-        '<span class="alerta-dias">' + textoDias(o.diasParaVencer) + '</span>' +
-        '<span class="alerta-monto">' + formatearMonto(o.monto) + '</span>' +
-        '<span class="alerta-boton">Ver detalle</span>' +
-      '</a></li>').join('');
-  }
-
   // ---------- HU-04: todos los pagos, o los del mes elegido ----------
   async function cargarTodos() {
     const r = await api('/api/obligaciones?mes=todos');
@@ -125,8 +90,8 @@
   }
 
   // Tabla de pendientes: los más antiguos primero (los de meses anteriores y luego los del mes actual)
-  const FILAS_PENDIENTES = 8;
   function pintarPendientes() {
+    const FILAS_PENDIENTES = 8;
     const mes = campoMes.value;
     document.getElementById('pendientes-titulo').textContent = mes
       ? 'Pendientes de ' + nombreMes(mes).toLowerCase()
