@@ -56,4 +56,30 @@ public final class CoincidenciaBeneficiario {
         }
         return coincidencias == 1 ? porNombre : null;
     }
+
+    private static final java.util.Set<String> SIN_VALOR = java.util.Set.of(
+            "SAC", "SA", "SRL", "EIRL", "SAA", "LTDA", "DE", "DEL", "LA", "EL", "LOS", "LAS", "Y", "E", "SOCIEDAD",
+            "ANONIMA", "CERRADA", "EMPRESA", "INDIVIDUAL", "RESPONSABILIDAD", "LIMITADA");
+
+    /**
+     * ¿El destinatario leído del voucher (o su texto completo) corresponde al beneficiario de la deuda?
+     * Sí si aparece su RUC/DNI, o si aparecen las palabras de su nombre (al menos el 60 %, sin contar SAC, S.A., etc.).
+     */
+    public static boolean destinoCoincide(String leido, String beneficiarioNombre, String beneficiarioDocumento) {
+        if (leido == null || leido.isBlank()) {
+            return false;
+        }
+        if (beneficiarioDocumento != null && !beneficiarioDocumento.isBlank()
+                && Pattern.compile("(?<!\\d)" + Pattern.quote(beneficiarioDocumento.trim()) + "(?!\\d)").matcher(leido).find()) {
+            return true;
+        }
+        String texto = " " + ExtractorDatosDocumento.simplificar(leido) + " ";
+        List<String> palabras = java.util.Arrays.stream(ExtractorDatosDocumento.simplificar(beneficiarioNombre).split(" "))
+                .filter(p -> p.length() >= 3 && !SIN_VALOR.contains(p)).toList();
+        if (palabras.isEmpty()) {
+            return false;
+        }
+        long presentes = palabras.stream().filter(p -> texto.contains(" " + p + " ")).count();
+        return presentes >= Math.ceil(palabras.size() * 0.6);
+    }
 }

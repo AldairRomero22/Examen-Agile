@@ -62,7 +62,9 @@ public final class ExtractorDatosVoucher {
             return LecturaVoucher.VACIA;
         }
         String[] lineas = prepararLineas(texto);
-        return new LecturaVoucher(buscarFecha(lineas), buscarOperacion(lineas), buscarMonto(lineas));
+        // Sin IA no se puede saber quién es el destinatario: se guarda el texto leído y se busca al beneficiario dentro
+        String completo = texto.length() > 2000 ? texto.substring(0, 2000) : texto;
+        return new LecturaVoucher(buscarFecha(lineas), buscarOperacion(lineas), buscarMonto(lineas), null, completo);
     }
 
     // =====================================================================

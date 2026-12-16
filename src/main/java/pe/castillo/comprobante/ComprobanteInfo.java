@@ -20,6 +20,7 @@ public interface ComprobanteInfo {
     LocalDate getFechaLeida();
     String getNroOperacionLeido();
     BigDecimal getMontoLeido();
+    String getDestinatarioLeido();
     LocalDate getFechaEnviada();
     String getNroOperacionEnviado();
     BigDecimal getMontoEnviado();

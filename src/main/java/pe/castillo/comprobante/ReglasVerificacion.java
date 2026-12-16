@@ -6,9 +6,12 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
+import pe.castillo.lector.CoincidenciaBeneficiario;
+
 /**
- * HU-08 criterio 1: las cuatro reglas de verificación. Sin dependencias de Spring, para poder probarla sola.
+ * HU-08 criterio 1: las reglas de verificación. Sin dependencias de Spring, para poder probarla sola.
  *
+ *  0. DESTINATARIO el voucher está pagado al beneficiario de la deuda (se revisa primero)
  *  1. MONTO      el monto coincide con el de la obligación
  *  2. FECHA      la fecha de pago no es posterior a hoy
  *  3. OPERACION  el número de operación no se usó antes en otro pago
@@ -23,36 +26,47 @@ public final class ReglasVerificacion {
 
     private ReglasVerificacion() { }
 
-    /** Calcula las cuatro reglas. "operacionUsada" y "archivoUsado" vienen de consultar la base. */
+    /** Calcula las cinco reglas. "operacionUsada" y "archivoUsado" vienen de consultar la base. */
     public static List<Regla> evaluar(BigDecimal montoObligacion, BigDecimal montoEnviado, LocalDate fechaEnviada,
                                       String nroOperacion, boolean operacionUsada, boolean archivoUsado, LocalDate hoy,
-                                      BigDecimal mora) {
+                                      BigDecimal mora, String destinatarioLeido, String beneficiarioNombre,
+                                      String beneficiarioDocumento) {
         BigDecimal conMora = montoObligacion.add(mora);
         boolean montoOk = montoObligacion.compareTo(montoEnviado) == 0 || conMora.compareTo(montoEnviado) == 0;
+        boolean destinoOk = CoincidenciaBeneficiario.destinoCoincide(destinatarioLeido, beneficiarioNombre,
+                beneficiarioDocumento);
         return construir(montoOk,
                 !fechaEnviada.isAfter(hoy),
                 !operacionUsada,
                 !archivoUsado,
-                montoObligacion, montoEnviado, fechaEnviada, nroOperacion, hoy, mora);
+                destinoOk,
+                montoObligacion, montoEnviado, fechaEnviada, nroOperacion, hoy, mora, destinatarioLeido,
+                beneficiarioNombre);
     }
 
+    /** Arma las cinco reglas a partir de si cumplieron o no (también sirve para mostrar una verificación ya guardada). */
     public static List<Regla> construir(boolean montoOk, boolean fechaOk, boolean operacionOk, boolean archivoOk,
-                                        BigDecimal montoObligacion, BigDecimal montoEnviado, LocalDate fechaEnviada,
-                                        String nroOperacion, LocalDate hoy) {
-        return construir(montoOk, fechaOk, operacionOk, archivoOk, montoObligacion, montoEnviado, fechaEnviada,
-                nroOperacion, hoy, BigDecimal.ZERO);
-    }
-
-    /** Arma las cuatro reglas a partir de si cumplieron o no (también sirve para mostrar una verificación ya guardada). */
-    public static List<Regla> construir(boolean montoOk, boolean fechaOk, boolean operacionOk, boolean archivoOk,
-                                        BigDecimal montoObligacion, BigDecimal montoEnviado, LocalDate fechaEnviada,
-                                        String nroOperacion, LocalDate hoy, BigDecimal mora) {
+                                        boolean destinoOk, BigDecimal montoObligacion, BigDecimal montoEnviado,
+                                        LocalDate fechaEnviada, String nroOperacion, LocalDate hoy, BigDecimal mora,
+                                        String destinatarioLeido, String beneficiarioNombre) {
         String esperadoMonto = mora.signum() > 0
                 ? soles(montoObligacion) + " o " + soles(montoObligacion.add(mora)) + " (con mora)"
                 : soles(montoObligacion);
         String recibidoMonto = soles(montoEnviado);
         String yaUsado = "Este comprobante ya se usó en otro pago";
+        String esperadoDestino = "Pago a " + beneficiarioNombre;
+        String recibidoDestino;
+        if (destinatarioLeido == null || destinatarioLeido.isBlank()) {
+            recibidoDestino = "No se pudo leer a quién se pagó";
+        } else if (destinatarioLeido.length() > 80) {
+            recibidoDestino = destinoOk ? beneficiarioNombre : "No aparece " + beneficiarioNombre + " en el voucher";
+        } else {
+            recibidoDestino = destinatarioLeido;
+        }
         return List.of(
+                new Regla("DESTINATARIO", "A quién se paga", destinoOk, esperadoDestino, recibidoDestino,
+                        destinoOk ? null : "A quién se paga: esperado " + beneficiarioNombre + ", el voucher dice: "
+                                + recibidoDestino),
                 new Regla("MONTO", "Monto", montoOk, esperadoMonto, recibidoMonto,
                         montoOk ? null : "Monto: esperado " + esperadoMonto + ", recibido " + recibidoMonto),
                 new Regla("FECHA", "Fecha de pago", fechaOk,

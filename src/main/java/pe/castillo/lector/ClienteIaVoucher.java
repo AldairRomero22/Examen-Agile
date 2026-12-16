@@ -40,7 +40,7 @@ public final class ClienteIaVoucher {
             transferencia o pago de banca por internet o app (BCP, BBVA, Interbank, Scotiabank, Banco de la Nación, cajas), \
             tickets de agente o ventanilla y PDF de bancos. Lee la imagen y responde SOLO con un objeto JSON, \
             sin texto adicional, con exactamente estos campos:
-            {"monto": número o null, "fecha": "AAAA-MM-DD" o null, "nro_operacion": texto o null}
+            {"monto": número o null, "fecha": "AAAA-MM-DD" o null, "nro_operacion": texto o null, "destinatario": texto o null}
             Reglas:
             - monto: el importe pagado o transferido en soles (el número grande junto a "S/"). No uses comisiones, \
               saldos ni el ITF. Usa punto decimal y sin separador de miles.
@@ -48,6 +48,9 @@ public final class ClienteIaVoucher {
               conviértela a AAAA-MM-DD (en Perú el formato es día/mes/año). No uses fechas de vencimiento de tarjetas.
             - nro_operacion: el número de operación, de constancia, de transacción o código de operación, solo letras \
               y números, sin espacios.
+            - destinatario: el nombre de la persona, empresa o entidad que RECIBE el pago (a quién se yapeó, transfirió \
+              o pagó; en un pago de servicio o crédito, la entidad o el nombre del servicio), tal como aparece. \
+              No uses el nombre de quien paga (titular o remitente).
             - Si un dato no aparece claramente o la imagen no es un comprobante de pago, pon null. No inventes ni adivines.""";
 
     private static final java.util.regex.Pattern NRO = java.util.regex.Pattern.compile("[A-Z0-9\\-]{4,40}");
@@ -172,7 +175,15 @@ public final class ClienteIaVoucher {
                 nro = candidato;
             }
         }
-        return new LecturaVoucher(fecha, nro, monto, "IA");
+        String destinatario = null;
+        JsonNode d = datos.path("destinatario");
+        if (d.isTextual() && !d.asText().isBlank()) {
+            destinatario = d.asText().trim();
+            if (destinatario.length() > 200) {
+                destinatario = destinatario.substring(0, 200);
+            }
+        }
+        return new LecturaVoucher(fecha, nro, monto, "IA", destinatario);
     }
 
     private static String tipoDeError(String cuerpo) {

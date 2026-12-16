@@ -160,7 +160,8 @@ public class ComprobanteService {
                 c.getHashSha256(), "APROBADO", o.getId());
         List<ReglasVerificacion.Regla> reglas = ReglasVerificacion.evaluar(
                 o.getMonto(), monto, fecha, nro, operacionUsada, archivoUsado, hoy,
-                moras.mora(o.getMonto(), o.getFechaVencimiento(), fecha));
+                moras.mora(o.getMonto(), o.getFechaVencimiento(), fecha),
+                c.getDestinatarioLeido(), o.getBeneficiarioNombre(), o.getBeneficiarioDocumento());
         boolean pagado = ReglasVerificacion.todasCumplen(reglas);
 
         OffsetDateTime ahora = OffsetDateTime.now(Fechas.LIMA);
@@ -179,7 +180,8 @@ public class ComprobanteService {
         obligaciones.save(o);
         verificaciones.save(new Verificacion(
                 c.getId(), o.getId(),
-                reglas.get(0).cumple(), reglas.get(1).cumple(), reglas.get(2).cumple(), reglas.get(3).cumple(),
+                cumple(reglas, "MONTO"), cumple(reglas, "FECHA"), cumple(reglas, "OPERACION"), cumple(reglas, "ARCHIVO"),
+                cumple(reglas, "DESTINATARIO"),
                 pagado ? null : ReglasVerificacion.detalleDeFallas(reglas),
                 usuarioId, ahora));
 
@@ -210,9 +212,11 @@ public class ComprobanteService {
         if (v != null && c.getFechaEnviada() != null && c.getMontoEnviado() != null) {
             reglas = ReglasVerificacion.construir(
                     v.isReglaMonto(), v.isReglaFecha(), v.isReglaOperacion(), v.isReglaArchivo(),
+                    v.isReglaDestinatario(),
                     o.getMonto(), c.getMontoEnviado(), c.getFechaEnviada(), c.getNroOperacionEnviado(),
                     v.getVerificadoEn().atZoneSameInstant(Fechas.LIMA).toLocalDate(),
-                    moras.mora(o.getMonto(), o.getFechaVencimiento(), c.getFechaEnviada()));
+                    moras.mora(o.getMonto(), o.getFechaVencimiento(), c.getFechaEnviada()),
+                    c.getDestinatarioLeido(), o.getBeneficiarioNombre());
         }
 
         return new ComprobanteVista(
@@ -229,6 +233,10 @@ public class ComprobanteService {
                 v == null ? null : nombreUsuario(v.getVerificadoPor()),
                 v == null ? null : v.getVerificadoEn(),
                 reglas);
+    }
+
+    private static boolean cumple(List<ReglasVerificacion.Regla> reglas, String codigo) {
+        return reglas.stream().filter(r -> codigo.equals(r.codigo())).allMatch(ReglasVerificacion.Regla::cumple);
     }
 
     /** HU-09 criterio 2: datos para abrir o descargar el archivo. */

@@ -61,6 +61,9 @@ public class Comprobante {
     @Column(name = "monto_leido", precision = 12, scale = 2, updatable = false)
     private BigDecimal montoLeido;
 
+    @Column(name = "destinatario_leido", updatable = false, length = 2000)
+    private String destinatarioLeido;
+
     // Valor enviado a verificación
     @Column(name = "fecha_enviada")
     private LocalDate fechaEnviada;
@@ -104,6 +107,7 @@ public class Comprobante {
         this.fechaLeida = lectura.fecha();
         this.nroOperacionLeido = lectura.nroOperacion();
         this.montoLeido = lectura.monto();
+        this.destinatarioLeido = lectura.destinatario();
         this.subidoPor = subidoPor;
         this.subidoEn = subidoEn;
     }
@@ -118,6 +122,7 @@ public class Comprobante {
     public LocalDate getFechaLeida() { return fechaLeida; }
     public String getNroOperacionLeido() { return nroOperacionLeido; }
     public BigDecimal getMontoLeido() { return montoLeido; }
+    public String getDestinatarioLeido() { return destinatarioLeido; }
     public LocalDate getFechaEnviada() { return fechaEnviada; }
     public String getNroOperacionEnviado() { return nroOperacionEnviado; }
     public BigDecimal getMontoEnviado() { return montoEnviado; }

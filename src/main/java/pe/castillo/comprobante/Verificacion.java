@@ -40,6 +40,9 @@ public class Verificacion {
     @Column(name = "regla_archivo", nullable = false, updatable = false)
     private boolean reglaArchivo;
 
+    @Column(name = "regla_destinatario", nullable = false, updatable = false)
+    private boolean reglaDestinatario;
+
     @Column(updatable = false)
     private String detalle;
 
@@ -52,7 +55,7 @@ public class Verificacion {
     protected Verificacion() { }
 
     public Verificacion(Long comprobanteId, Long obligacionId, boolean reglaMonto, boolean reglaFecha,
-                        boolean reglaOperacion, boolean reglaArchivo, String detalle,
+                        boolean reglaOperacion, boolean reglaArchivo, boolean reglaDestinatario, String detalle,
                         Long verificadoPor, OffsetDateTime verificadoEn) {
         this.comprobanteId = comprobanteId;
         this.obligacionId = obligacionId;
@@ -60,7 +63,8 @@ public class Verificacion {
         this.reglaFecha = reglaFecha;
         this.reglaOperacion = reglaOperacion;
         this.reglaArchivo = reglaArchivo;
-        this.resultado = (reglaMonto && reglaFecha && reglaOperacion && reglaArchivo) ? "PAGADO" : "OBSERVADO";
+        this.reglaDestinatario = reglaDestinatario;
+        this.resultado = (reglaMonto && reglaFecha && reglaOperacion && reglaArchivo && reglaDestinatario) ? "PAGADO" : "OBSERVADO";
         this.detalle = detalle;
         this.verificadoPor = verificadoPor;
         this.verificadoEn = verificadoEn;
@@ -74,6 +78,7 @@ public class Verificacion {
     public boolean isReglaFecha() { return reglaFecha; }
     public boolean isReglaOperacion() { return reglaOperacion; }
     public boolean isReglaArchivo() { return reglaArchivo; }
+    public boolean isReglaDestinatario() { return reglaDestinatario; }
     public String getDetalle() { return detalle; }
     public Long getVerificadoPor() { return verificadoPor; }
     public OffsetDateTime getVerificadoEn() { return verificadoEn; }
