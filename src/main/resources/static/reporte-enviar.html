@@ -31,13 +31,9 @@
 
     <form id="formulario" class="formulario" novalidate>
       <label for="periodo">Periodo del reporte *</label>
-      <select id="periodo">
-        <option value="1">Último mes</option>
-        <option value="3">Últimos 3 meses</option>
-        <option value="12">Último año</option>
-      </select>
+      <select id="periodo"></select>
       <div class="caja-datos" id="rango" role="status"></div>
-      <small class="ayuda">Siempre cuenta hasta el mes actual. Los periodos largos salen en un solo PDF, con las páginas de cada mes que tenga deudas.</small>
+      <small class="ayuda">Los periodos de varios meses cuentan hasta el mes actual y salen en un solo PDF. También puedes elegir un mes en específico.</small>
 
       <div class="acciones">
         <button type="submit" class="boton boton-primario" id="enviar">Enviar por correo</button>
