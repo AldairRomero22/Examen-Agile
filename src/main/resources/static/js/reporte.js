@@ -42,7 +42,9 @@
     const pagado = sumarMontos(items.filter(o => o.estado === 'PAGADO'));
     const vencido = sumarMontos(items.filter(o => o.estado === 'VENCIDO'));
     const pendiente = sumarMontos(items.filter(o => o.estado !== 'PAGADO' && o.estado !== 'VENCIDO'));
-    return { mes: m, items, pagado, pendiente, vencido, total: redondear(pagado + pendiente + vencido) };
+    const mora = sumarMontos(items.map(o => ({ monto: o.mora || 0 })));
+    const total = redondear(pagado + pendiente + vencido);
+    return { mes: m, items, pagado, pendiente, vencido, total, mora, conMora: redondear(total + mora) };
   });
 
   document.getElementById('subtitulo-reporte').textContent =
@@ -133,6 +135,9 @@
       '<span><i class="leyenda-color leyenda-pagado"></i>Pagado: ' + formatearMonto(x.pagado) + '</span>' +
       '<span><i class="leyenda-color leyenda-pendiente"></i>Pendiente: ' + formatearMonto(x.pendiente) + '</span>' +
       '<span><i class="leyenda-color leyenda-vencido"></i>Vencido: ' + formatearMonto(x.vencido) + '</span>' +
+      (x.mora > 0
+        ? '<span>Mora: ' + formatearMonto(x.mora) + '</span><span><strong>Total con mora: ' + formatearMonto(x.conMora) + '</strong></span>'
+        : '') +
       '<small>' + plural(x.items.length, 'deuda', 'deudas') + ' · toca para ver el detalle</small>';
     nota.hidden = false;
     const zona = g.querySelector('.g-zona').getBoundingClientRect();
@@ -210,7 +215,7 @@
     document.getElementById('detalle-contador').textContent = plural(x.items.length, 'deuda', 'deudas') + ' · ' + formatearMonto(x.total);
     document.getElementById('detalle-cifras').innerHTML = [
       ['Total', x.total, comparar(x)], ['Pagado', x.pagado, ''], ['Pendiente', x.pendiente, ''], ['Vencido', x.vencido, '']
-    ].map(([etiqueta, valor, sub]) =>
+    ].concat(x.mora > 0 ? [['Mora', x.mora, 'Por deudas vencidas'], ['Total con mora', x.conMora, 'Monto + mora']] : []).map(([etiqueta, valor, sub]) =>
       '<div class="cifra"><span class="cifra-etiqueta">' + etiqueta + '</span><span class="cifra-valor">' + formatearMonto(valor) + '</span>' +
       (sub ? '<span class="cifra-sub">' + esc(sub) + '</span>' : '') + '</div>').join('');
 
@@ -239,7 +244,10 @@
         '<td data-label="Categoría">' + esc(o.categoria) + '</td>' +
         '<td data-label="A quién se paga">' + esc(o.beneficiario) + '</td>' +
         '<td data-label="Vence">' + formatearFecha(o.fechaVencimiento) + '</td>' +
+        '<td data-label="Atraso">' + textoAtraso(o) + '</td>' +
         '<td data-label="Monto" class="num">' + formatearMonto(o.monto) + '</td>' +
+        '<td data-label="Mora" class="num">' + textoMora(o) + '</td>' +
+        '<td data-label="Total a pagar" class="num"><strong>' + formatearMonto(o.total) + '</strong></td>' +
         '<td data-label="Estado">' + insigniaEstado(o.estado, o.estadoEtiqueta) + '</td>' +
       '</tr>').join('');
     document.querySelectorAll('#detalle-filas .fila-click').forEach(fila => {

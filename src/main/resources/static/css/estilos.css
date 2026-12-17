@@ -891,7 +891,7 @@ html.con-animaciones .contenido { animation: none; }   /* GSAP se encarga de la 
 .emergente-ok { background: var(--estado-pagado); }
 .emergente-error { background: var(--estado-vencido); }
 .detalle-acciones { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.detalle-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px 20px 0; }
+.detalle-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 16px 20px 0; }
 .detalle-cifras .cifra { box-shadow: none; }
 .detalle-categorias { display: flex; flex-direction: column; gap: 10px; padding: 16px 20px; }
 .cat-fila { display: grid; grid-template-columns: minmax(120px, 220px) 1fr auto; gap: 14px; align-items: center; font-size: .92rem; }
