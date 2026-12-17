@@ -22,6 +22,7 @@ import org.springframework.web.util.HtmlUtils;
 import pe.castillo.config.Empresa;
 import pe.castillo.config.Fechas;
 import pe.castillo.config.NegocioException;
+import pe.castillo.obligacion.MoraService;
 import pe.castillo.obligacion.ObligacionRepository;
 import pe.castillo.obligacion.ObligacionResumen;
 
@@ -36,14 +37,16 @@ public class ReporteService {
     private final CorreoBrevo correo;
     private final Empresa empresa;
     private final String destino;
+    private final MoraService moras;
 
     public ReporteService(ObligacionRepository obligaciones, ReporteEnvioRepository envios, CorreoBrevo correo,
-                          Empresa empresa, @Value("${castillo.reporte.destino:}") String destino) {
+                          Empresa empresa, @Value("${castillo.reporte.destino:}") String destino, MoraService moras) {
         this.obligaciones = obligaciones;
         this.envios = envios;
         this.correo = correo;
         this.empresa = empresa;
         this.destino = destino == null ? "" : destino.trim();
+        this.moras = moras;
     }
 
     @Transactional(readOnly = true)
@@ -52,8 +55,19 @@ public class ReporteService {
         return obligaciones
                 .findByActivoTrueAndFechaVencimientoBetweenOrderByFechaVencimientoAscIdAsc(mes.atDay(1), mes.atEndOfMonth())
                 .stream()
-                .map(o -> ObligacionResumen.de(o, hoy))
+                .map(o -> ObligacionResumen.de(o, hoy, moras))
                 .toList();
+    }
+
+    /** Frase para el correo: la mora estimada y el total con mora, o nada si no hay deudas con mora. */
+    private static String frasesMora(List<ObligacionResumen> filas) {
+        BigDecimal mora = filas.stream().map(ObligacionResumen::mora).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (mora.signum() <= 0) {
+            return "";
+        }
+        BigDecimal conMora = filas.stream().map(ObligacionResumen::total).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return " Incluye una mora estimada de " + ReportePdf.soles(mora) + " por deudas vencidas: total con mora "
+                + ReportePdf.soles(conMora) + ".";
     }
 
     private BigDecimal totalDe(YearMonth mes) {
@@ -120,8 +134,10 @@ public class ReporteService {
         YearMonth desde = hasta.minusMonths(meses - 1);
         int cantidad = 0;
         BigDecimal total = BigDecimal.ZERO;
+        List<ObligacionResumen> todas = new java.util.ArrayList<>();
         for (YearMonth m : mesesDe(hasta, meses)) {
             List<ObligacionResumen> filas = deudasDelMes(m);
+            todas.addAll(filas);
             cantidad += filas.size();
             total = total.add(filas.stream().map(ObligacionResumen::monto).reduce(BigDecimal.ZERO, BigDecimal::add));
         }
@@ -129,7 +145,7 @@ public class ReporteService {
         String html = "<p>Hola,</p><p>Adjuntamos el reporte de deudas de <strong>" + periodo + "</strong> de "
                 + HtmlUtils.htmlEscape(empresa.nombre()) + ".</p><p>" + cantidad
                 + (cantidad == 1 ? " deuda" : " deudas") + ", por un total de " + ReportePdf.soles(total)
-                + ".</p><p>Este mensaje lo envía el sistema Castillo.</p>";
+                + "." + frasesMora(todas) + "</p><p>Este mensaje lo envía el sistema Castillo.</p>";
         correo.enviar(destino, "Reporte de deudas de " + periodo, html, "reporte-" + desde + "-a-" + hasta + ".pdf", pdf);
         return destino;
     }
@@ -151,7 +167,7 @@ public class ReporteService {
         String html = "<p>Hola,</p><p>Adjuntamos el reporte de deudas de <strong>" + nombreMes + "</strong> de "
                 + HtmlUtils.htmlEscape(empresa.nombre()) + ".</p><p>" + filas.size()
                 + (filas.size() == 1 ? " deuda" : " deudas") + ", por un total de " + ReportePdf.soles(total)
-                + ".</p><p>Este mensaje lo envía el sistema Castillo.</p>";
+                + "." + frasesMora(filas) + "</p><p>Este mensaje lo envía el sistema Castillo.</p>";
         correo.enviar(destino, "Reporte de deudas de " + nombreMes, html, "reporte-" + mes + ".pdf", pdf);
         envios.save(new ReporteEnvio(mes.toString(), destino, manual));
         return destino;

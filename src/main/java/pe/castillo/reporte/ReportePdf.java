@@ -28,11 +28,11 @@ final class ReportePdf implements AutoCloseable {
 
     private static final String[] MESES = {"Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
             "Setiembre", "Octubre", "Noviembre", "Diciembre"};
-    private static final String[] TITULOS = {"Vence", "Concepto", "Categoría", "A quién se paga", "Monto", "Estado"};
-    private static final float[] ANCHOS = {58f, 112f, 76f, 120f, 70f, 79f};
+    private static final String[] TITULOS = {"Vence", "Concepto", "Categoría", "A quién se paga", "Monto", "Mora", "Total", "Estado"};
+    private static final float[] ANCHOS = {48f, 86f, 56f, 94f, 56f, 46f, 59f, 70f};
     private static final float MARGEN = 40f;
     private static final float ANCHO_UTIL = 515f;
-    private static final float ANCHO_ANTES_DE_ESTADO = 436f;
+    private static final float ANCHO_ANTES_DE_ESTADO = 445f;
     private static final float ALTO_FILA = 18f;
     private static final float ALTO_TARJETA = 58f;
     private static final float TAMANO = 8.5f;
@@ -107,6 +107,10 @@ final class ReportePdf implements AutoCloseable {
             }
         }
         BigDecimal total = pagado.add(pendiente).add(vencido);
+        BigDecimal mora = BigDecimal.ZERO;
+        for (ObligacionResumen o : filas) {
+            mora = mora.add(o.mora());
+        }
 
         nuevaPagina();
         encabezado();
@@ -119,6 +123,14 @@ final class ReportePdf implements AutoCloseable {
         tarjeta(MARGEN + 3 * (ancho + 10f), ancho, "Vencido", vencido,
                 cuenta(nVencido) + " - " + porcentaje(vencido, total) + "%", CORAL);
         y -= ALTO_TARJETA + 18f;
+
+        if (mora.signum() > 0) {
+            caja(MARGEN, y - 20f, ANCHO_UTIL, 24f, HUESO);
+            borde(MARGEN, y - 20f, ANCHO_UTIL, 24f, CARBON);
+            texto(negrita, 9f, MARGEN + 8f, y - 12f, NEGRO, "Mora estimada hasta hoy: " + soles(mora)
+                    + "   |   Total con mora: " + soles(total.add(mora)));
+            y -= 38f;
+        }
 
         if (filas.isEmpty()) {
             texto(normal, 10f, MARGEN, y, GRIS, "No hay deudas con vencimiento en este mes.");
@@ -139,7 +151,7 @@ final class ReportePdf implements AutoCloseable {
                 fila(o);
             }
             asegurar(ALTO_FILA);
-            filaTotal(total, filas.size());
+            filaTotal(total, mora, filas.size());
             enTabla = false;
         }
 
@@ -264,17 +276,20 @@ final class ReportePdf implements AutoCloseable {
 
     private void fila(ObligacionResumen o) throws IOException {
         celdas(new String[] {o.fechaVencimiento().format(FECHA), o.concepto(), o.categoria(), o.beneficiario(),
-                soles(o.monto())}, normal, NEGRO);
-        insignia(MARGEN + ANCHO_ANTES_DE_ESTADO + 4f, ANCHOS[5] - 8f, o);
+                soles(o.monto()), o.mora().signum() > 0 ? soles(o.mora()) : "-", soles(o.total())}, normal, NEGRO);
+        insignia(MARGEN + ANCHO_ANTES_DE_ESTADO + 4f, ANCHOS[7] - 8f, o);
         linea(MARGEN, y - ALTO_FILA, MARGEN + ANCHO_UTIL, y - ALTO_FILA);
         y -= ALTO_FILA;
     }
 
-    private void filaTotal(BigDecimal total, int cantidad) throws IOException {
+    private void filaTotal(BigDecimal total, BigDecimal mora, int cantidad) throws IOException {
         caja(MARGEN, y - ALTO_FILA, ANCHO_UTIL, ALTO_FILA, HUESO);
         borde(MARGEN, y - ALTO_FILA, ANCHO_UTIL, ALTO_FILA, CARBON);
         texto(negrita, TAMANO, MARGEN + 4f, y - 12f, NEGRO, "Total del mes (" + cuenta(cantidad) + ")");
-        textoDerecha(negrita, TAMANO, MARGEN + ANCHO_ANTES_DE_ESTADO - 4f, y - 12f, NEGRO, soles(total));
+        float monto = MARGEN + ANCHOS[0] + ANCHOS[1] + ANCHOS[2] + ANCHOS[3] + ANCHOS[4];
+        textoDerecha(negrita, TAMANO, monto - 4f, y - 12f, NEGRO, soles(total));
+        textoDerecha(negrita, TAMANO, monto + ANCHOS[5] - 4f, y - 12f, NEGRO, mora.signum() > 0 ? soles(mora) : "-");
+        textoDerecha(negrita, TAMANO, monto + ANCHOS[5] + ANCHOS[6] - 4f, y - 12f, NEGRO, soles(total.add(mora)));
         y -= ALTO_FILA;
     }
 
@@ -282,7 +297,7 @@ final class ReportePdf implements AutoCloseable {
         float x = MARGEN;
         for (int i = 0; i < valores.length; i++) {
             String contenido = ajustar(fuente, TAMANO, valores[i], ANCHOS[i] - 8f);
-            if (i == 4) {
+            if (i >= 4 && i <= 6) {
                 textoDerecha(fuente, TAMANO, x + ANCHOS[i] - 4f, y - 12f, color, contenido);
             } else {
                 texto(fuente, TAMANO, x + 4f, y - 12f, color, contenido);
