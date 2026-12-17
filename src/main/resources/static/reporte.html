@@ -49,7 +49,11 @@
 
       <section class="lista-tarjeta detalle-mes" id="detalle" hidden>
         <div class="lista-cabecera">
-          <h2 id="detalle-titulo"></h2>
+          <div class="detalle-titulo-nav">
+            <button type="button" class="mes-flecha" id="detalle-anterior" aria-label="Mes anterior">‹</button>
+            <h2 id="detalle-titulo"></h2>
+            <button type="button" class="mes-flecha" id="detalle-siguiente" aria-label="Mes siguiente">›</button>
+          </div>
           <div class="detalle-acciones">
             <span class="lista-contador" id="detalle-contador"></span>
             <a class="boton boton-secundario" id="detalle-pdf" href="#">Descargar PDF</a>
@@ -63,6 +67,18 @@
           </div>
         </div>
         <div class="detalle-cifras" id="detalle-cifras"></div>
+        <div class="detalle-estados" id="detalle-estados" aria-label="Filtrar por estado"></div>
+        <div class="grafico-caja detalle-grafico-caja" id="detalle-grafico-caja" hidden>
+          <div class="leyenda leyenda-mes">
+            <span><i class="leyenda-color leyenda-pagado"></i>Pagado</span>
+            <span><i class="leyenda-color leyenda-pendiente"></i>Por pagar / por vencer</span>
+            <span><i class="leyenda-color leyenda-observado"></i>Observado</span>
+            <span><i class="leyenda-color leyenda-vencido"></i>Vencido</span>
+            <span><i class="leyenda-color leyenda-mora"></i>Mora</span>
+          </div>
+          <div class="detalle-grafico-scroll"><div id="detalle-grafico"></div></div>
+          <div class="grafico-nota" id="detalle-nota" role="tooltip" hidden></div>
+        </div>
         <div class="detalle-categorias" id="detalle-categorias"></div>
         <div id="detalle-vacio" class="vacio" hidden>No hay deudas con vencimiento en este mes</div>
         <div class="tabla-envoltorio" id="detalle-envoltorio" hidden>

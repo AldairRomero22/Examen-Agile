@@ -955,3 +955,24 @@ html.con-animaciones .contenido { animation: none; }   /* GSAP se encarga de la 
 .dialogo-pago::backdrop { background: rgba(23, 25, 24, .6); }
 .dialogo-pago h2 { margin: 0 0 4px; font-size: 1.3rem; }
 .dialogo-pago .caja-datos { line-height: 1.7; }
+
+/* Reporte: detalle del mes con botones por estado y flechas de mes */
+.detalle-titulo-nav { display: flex; align-items: center; gap: 10px; }
+.detalle-titulo-nav h2 { margin: 0; }
+.detalle-estados { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px 0; }
+.detalle-estados:empty { display: none; }
+.detalle-estados .chip { display: inline-flex; align-items: center; gap: 6px; }
+.chip-monto { font-weight: 500; opacity: .75; font-size: .82em; margin-left: 2px; }
+.g-seg { cursor: pointer; }
+
+/* Reporte: gráfico del mes (una barra por obligación) */
+.detalle-grafico-caja { margin: 8px 20px 4px; border: 1px solid var(--linea); border-radius: 12px; background: var(--blanco); }
+.leyenda-mes { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 4px 6px; font-size: .82rem; }
+.detalle-grafico-scroll { overflow-x: auto; }
+#detalle-grafico svg { display: block; height: auto; overflow: visible; }
+#detalle-grafico.listo .g-barra { transform: scaleY(1); }
+#detalle-grafico.sin-animar .g-barra { transition: none; }
+.g-observado { fill: var(--estado-observado); }
+.g-mora { fill: url(#patron-mora); }
+.leyenda-observado { background: var(--estado-observado); }
+.leyenda-mora { background: repeating-linear-gradient(45deg, #fff 0 3px, var(--carbon) 3px 5px); }

@@ -12,6 +12,14 @@
   const detalle = document.getElementById('detalle');
   const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let elegido = '';
+  let filtro = new Set();   // estados que se muestran en la tabla del mes (vacío = todos)
+  const ORDEN_ESTADOS = ['VENCIDO', 'POR_VENCER', 'POR_PAGAR', 'OBSERVADO', 'EN_VERIFICACION', 'EN_ESPERA', 'PAGADO'];
+  // Qué estados forman cada color de la barra
+  const GRUPOS = {
+    pagado: ['PAGADO'],
+    pendiente: ['POR_PAGAR', 'POR_VENCER', 'OBSERVADO', 'EN_VERIFICACION', 'EN_ESPERA'],
+    vencido: ['VENCIDO']
+  };
   let primeraVez = true;
 
   const r = await api('/api/obligaciones?mes=todos');
@@ -96,9 +104,9 @@
         ' aria-label="' + esc(nombreMes(x.mes) + ': ' + formatearMonto(x.total)) + '" style="--i:' + i + '">' +
         '<rect class="g-zona" x="' + n(cx - columna / 2) + '" y="' + arriba + '" width="' + n(columna) + '" height="' + n(areaAlto) + '"/>' +
         '<g class="g-barra">' +
-        (hPagado > 0 ? '<rect class="g-seg g-pagado" x="' + n(cx - barra / 2) + '" y="' + n(base - hPagado) + '" width="' + n(barra) + '" height="' + n(hPagado) + '"/>' : '') +
-        (hPendiente > 0 ? '<rect class="g-seg g-pendiente" x="' + n(cx - barra / 2) + '" y="' + n(base - hPagado - hPendiente) + '" width="' + n(barra) + '" height="' + n(hPendiente) + '"/>' : '') +
-        (hVencido > 0 ? '<rect class="g-seg g-vencido" x="' + n(cx - barra / 2) + '" y="' + n(base - hPagado - hPendiente - hVencido) + '" width="' + n(barra) + '" height="' + n(hVencido) + '"/>' : '') +
+        (hPagado > 0 ? '<rect class="g-seg g-pagado" data-grupo="pagado" x="' + n(cx - barra / 2) + '" y="' + n(base - hPagado) + '" width="' + n(barra) + '" height="' + n(hPagado) + '"/>' : '') +
+        (hPendiente > 0 ? '<rect class="g-seg g-pendiente" data-grupo="pendiente" x="' + n(cx - barra / 2) + '" y="' + n(base - hPagado - hPendiente) + '" width="' + n(barra) + '" height="' + n(hPendiente) + '"/>' : '') +
+        (hVencido > 0 ? '<rect class="g-seg g-vencido" data-grupo="vencido" x="' + n(cx - barra / 2) + '" y="' + n(base - hPagado - hPendiente - hVencido) + '" width="' + n(barra) + '" height="' + n(hVencido) + '"/>' : '') +
         '</g>' +
         (x.total > 0 && columna >= 34 ? '<text class="g-valor" x="' + n(cx) + '" y="' + n(base - hPagado - hPendiente - hVencido - 7) + '" text-anchor="middle">' + (columna >= 56 ? 'S/ ' : '') + compacto(x.total) + '</text>' : '') +
         '<text class="g-mes" x="' + n(cx) + '" y="' + (base + 20) + '" text-anchor="middle">' + MESES_CORTOS[Number(m) - 1].replace('.', '') + '</text>' +
@@ -107,6 +115,13 @@
     });
     svg += '</svg>';
     grafico.innerHTML = svg;
+
+    grafico.querySelectorAll('.g-seg').forEach(seg => {
+      seg.addEventListener('click', e => {
+        e.stopPropagation();
+        elegir(seg.closest('.g-col').dataset.mes, true, GRUPOS[seg.dataset.grupo]);
+      });
+    });
 
     grafico.querySelectorAll('.g-col').forEach(g => {
       g.addEventListener('click', () => elegir(g.dataset.mes, true));
@@ -163,8 +178,9 @@
     nota.hidden = true;
   }
 
-  function elegir(m, desdeUsuario) {
+  function elegir(m, desdeUsuario, estados) {
     elegido = m;
+    filtro = new Set(estados || []);
     grafico.querySelectorAll('.g-col').forEach(g => g.classList.toggle('activo', g.dataset.mes === m));
     detalle.hidden = false;
     pintarDetalle(resumen.find(x => x.mes === m));
@@ -210,14 +226,126 @@
     return (dif > 0 ? '+' : '−') + formatearMonto(Math.abs(dif)) + ' (' + (dif > 0 ? '+' : '−') + pct + '%) vs ' + nombre;
   }
 
+
+  // ---------- Gráfico del mes: una barra por obligación (monto y, encima, su mora) ----------
+  const claseEstado = e => (e === 'PAGADO' ? 'g-pagado' : e === 'VENCIDO' ? 'g-vencido' : e === 'OBSERVADO' ? 'g-observado' : 'g-pendiente');
+  const cortar = (t, max) => (String(t).length > max ? String(t).slice(0, max - 1) + '…' : String(t));
+
+  function dibujarMes(items) {
+    const cajaMes = document.getElementById('detalle-grafico-caja');
+    const cont = document.getElementById('detalle-grafico');
+    const notaMes = document.getElementById('detalle-nota');
+    cajaMes.hidden = items.length === 0;
+    notaMes.hidden = true;
+    cont.classList.remove('listo');
+    if (items.length === 0) { cont.innerHTML = ''; return; }
+
+    const izq = 62, der = 14, arriba = 30, abajo = 58, alto = 320;
+    const visible = Math.max(300, cajaMes.clientWidth - 24);
+    const ancho = Math.max(visible, izq + der + items.length * 72);
+    const areaAncho = ancho - izq - der;
+    const areaAlto = alto - arriba - abajo;
+    const col = areaAncho / items.length;
+    const barra = Math.min(46, col * 0.6);
+    const base = arriba + areaAlto;
+    const { tope, paso } = escala(Math.max(...items.map(o => Number(o.total))));
+    const y = v => arriba + areaAlto - (v / tope) * areaAlto;
+    const n = v => v.toFixed(1);
+
+    let svg = '<svg viewBox="0 0 ' + ancho + ' ' + alto + '" style="width:' + ancho + 'px;max-width:none" role="img" aria-label="Obligaciones del mes">' +
+      '<defs><pattern id="patron-mora" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+      '<rect width="6" height="6" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#171918" stroke-width="2"/></pattern></defs>';
+    for (let i = 0; i <= 4; i++) {
+      const v = paso * i;
+      svg += '<line class="g-linea" x1="' + izq + '" x2="' + (ancho - der) + '" y1="' + n(y(v)) + '" y2="' + n(y(v)) + '"/>' +
+        '<text class="g-eje" x="' + (izq - 8) + '" y="' + n(y(v) + 4) + '" text-anchor="end">S/ ' + compacto(v) + '</text>';
+    }
+    items.forEach((o, i) => {
+      const cx = izq + col * i + col / 2;
+      const hMonto = (Number(o.monto) / tope) * areaAlto;
+      const hMora = (Number(o.mora || 0) / tope) * areaAlto;
+      const cima = base - hMonto - hMora;
+      const dia = String(o.fechaVencimiento).slice(8, 10) + '/' + String(o.fechaVencimiento).slice(5, 7);
+      svg += '<g class="g-col" tabindex="0" role="link" data-id="' + o.id + '" data-i="' + i + '" style="--i:' + Math.min(i, 12) + '"' +
+        ' aria-label="' + esc(o.concepto + ': ' + formatearMonto(o.total)) + '">' +
+        '<rect class="g-zona" x="' + n(cx - col / 2) + '" y="' + arriba + '" width="' + n(col) + '" height="' + n(areaAlto) + '"/>' +
+        '<g class="g-barra">' +
+        '<rect class="g-seg ' + claseEstado(o.estado) + '" x="' + n(cx - barra / 2) + '" y="' + n(base - hMonto) + '" width="' + n(barra) + '" height="' + n(hMonto) + '"/>' +
+        (hMora > 0 ? '<rect class="g-seg g-mora" x="' + n(cx - barra / 2) + '" y="' + n(cima) + '" width="' + n(barra) + '" height="' + n(Math.max(hMora, 2)) + '"/>' : '') +
+        '</g>' +
+        '<text class="g-valor" x="' + n(cx) + '" y="' + n(cima - 7) + '" text-anchor="middle">S/ ' + compacto(Number(o.total)) + '</text>' +
+        '<text class="g-mes" x="' + n(cx) + '" y="' + (base + 18) + '" text-anchor="middle">' + esc(cortar(o.concepto, 11)) + '</text>' +
+        '<text class="g-anio" x="' + n(cx) + '" y="' + (base + 34) + '" text-anchor="middle">' + dia + '</text>' +
+        '</g>';
+    });
+    svg += '</svg>';
+    cont.innerHTML = svg;
+
+    cont.querySelectorAll('.g-col').forEach(g => {
+      const o = items[Number(g.dataset.i)];
+      const abrir = () => { window.location.href = '/pago.html?id=' + o.id; };
+      const mostrar = () => {
+        notaMes.innerHTML =
+          '<strong>' + esc(o.concepto) + '</strong>' +
+          '<span>' + esc(o.beneficiario) + '</span>' +
+          '<span>Vence: ' + formatearFecha(o.fechaVencimiento) + '</span>' +
+          '<span>Estado: ' + esc(o.estadoEtiqueta) + '</span>' +
+          '<span>Monto: ' + formatearMonto(o.monto) + '</span>' +
+          (Number(o.mora) > 0 ? '<span>Mora (' + o.diasAtraso + ' días): ' + formatearMonto(o.mora) + '</span>' : '') +
+          '<span><strong>Total a pagar: ' + formatearMonto(o.total) + '</strong></span>' +
+          '<small>Toca para ver el pago</small>';
+        notaMes.hidden = false;
+        const zona = g.querySelector('.g-zona').getBoundingClientRect();
+        const marco = cajaMes.getBoundingClientRect();
+        const mitad = notaMes.offsetWidth / 2;
+        const centro = zona.left - marco.left + zona.width / 2;
+        notaMes.style.left = Math.max(mitad + 4, Math.min(marco.width - mitad - 4, centro)) + 'px';
+      };
+      g.addEventListener('click', abrir);
+      g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } });
+      g.addEventListener('pointerenter', mostrar);
+      g.addEventListener('focus', mostrar);
+      g.addEventListener('pointerleave', () => { notaMes.hidden = true; });
+      g.addEventListener('blur', () => { notaMes.hidden = true; });
+    });
+    cont.parentElement.scrollLeft = 0;
+    if (sinMovimiento) cont.classList.add('listo', 'sin-animar');
+    else requestAnimationFrame(() => requestAnimationFrame(() => cont.classList.add('listo')));
+  }
+
   function pintarDetalle(x) {
     document.getElementById('detalle-titulo').textContent = nombreMes(x.mes);
+    document.getElementById('detalle-anterior').disabled = meses.indexOf(x.mes) <= 0;
+    document.getElementById('detalle-siguiente').disabled = meses.indexOf(x.mes) >= meses.length - 1;
     document.getElementById('detalle-contador').textContent = plural(x.items.length, 'deuda', 'deudas') + ' · ' + formatearMonto(x.total);
     document.getElementById('detalle-cifras').innerHTML = [
       ['Total', x.total, comparar(x)], ['Pagado', x.pagado, ''], ['Pendiente', x.pendiente, ''], ['Vencido', x.vencido, '']
     ].concat(x.mora > 0 ? [['Mora', x.mora, 'Por deudas vencidas'], ['Total con mora', x.conMora, 'Monto + mora']] : []).map(([etiqueta, valor, sub]) =>
       '<div class="cifra"><span class="cifra-etiqueta">' + etiqueta + '</span><span class="cifra-valor">' + formatearMonto(valor) + '</span>' +
       (sub ? '<span class="cifra-sub">' + esc(sub) + '</span>' : '') + '</div>').join('');
+
+    // Botones por estado: cada uno muestra cuántas deudas hay y su monto (más la mora si la tiene)
+    const porEstado = new Map();
+    x.items.forEach(o => {
+      const e = porEstado.get(o.estado) || { etiqueta: o.estadoEtiqueta, items: [] };
+      e.items.push(o);
+      porEstado.set(o.estado, e);
+    });
+    const chip = (codigo, etiqueta, items) => {
+      const activo = codigo === '' ? filtro.size === 0 : filtro.has(codigo);
+      const mora = sumarMontos(items.map(o => ({ monto: o.mora || 0 })));
+      return '<button type="button" class="chip' + (activo ? ' chip-activo' : '') + '" data-estado="' + codigo + '" aria-pressed="' + activo + '">' +
+        esc(etiqueta) + ' <span class="chip-cantidad">' + items.length + '</span>' +
+        '<span class="chip-monto">' + formatearMonto(sumarMontos(items)) + (mora > 0 ? ' + mora ' + formatearMonto(mora) : '') + '</span></button>';
+    };
+    const cajaEstados = document.getElementById('detalle-estados');
+    cajaEstados.innerHTML = x.items.length === 0 ? '' :
+      chip('', 'Todos', x.items) +
+      ORDEN_ESTADOS.filter(c => porEstado.has(c)).map(c => chip(c, porEstado.get(c).etiqueta, porEstado.get(c).items)).join('');
+    cajaEstados.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+      filtro = b.dataset.estado ? new Set([b.dataset.estado]) : new Set();
+      pintarDetalle(x);
+    }));
 
     const porCategoria = new Map();
     x.items.forEach(o => {
@@ -234,8 +362,11 @@
       '<span class="cat-barra"><i style="width:' + (maximo > 0 ? Math.max(2, Math.round(c.total * 100 / maximo)) : 0) + '%"></i></span>' +
       '<span class="cat-monto">' + formatearMonto(c.total) + '</span></div>').join('');
 
-    const ordenadas = [...x.items].sort((p, q) =>
+    const ordenadas = x.items.filter(o => filtro.size === 0 || filtro.has(o.estado)).sort((p, q) =>
       String(p.fechaVencimiento).localeCompare(String(q.fechaVencimiento)) || String(p.concepto).localeCompare(String(q.concepto)));
+    dibujarMes(ordenadas);
+    document.getElementById('detalle-vacio').textContent = x.items.length === 0
+      ? 'No hay deudas con vencimiento en este mes' : 'Ninguna deuda con ese estado en este mes';
     document.getElementById('detalle-vacio').hidden = ordenadas.length > 0;
     document.getElementById('detalle-envoltorio').hidden = ordenadas.length === 0;
     document.getElementById('detalle-filas').innerHTML = ordenadas.map(o =>
@@ -292,6 +423,13 @@
     actualizarEnvio();
   });
 
+  function irAlMes(paso) {
+    const i = meses.indexOf(elegido) + paso;
+    if (i >= 0 && i < meses.length) elegir(meses[i], false);
+  }
+  document.getElementById('detalle-anterior').addEventListener('click', () => irAlMes(-1));
+  document.getElementById('detalle-siguiente').addEventListener('click', () => irAlMes(1));
+
   document.getElementById('detalle-cerrar').addEventListener('click', () => {
     elegido = '';
     detalle.hidden = true;
@@ -303,7 +441,10 @@
   let pendiente = 0;
   window.addEventListener('resize', () => {
     clearTimeout(pendiente);
-    pendiente = setTimeout(dibujar, 150);
+    pendiente = setTimeout(() => {
+      dibujar();
+      if (elegido) pintarDetalle(resumen.find(z => z.mes === elegido));
+    }, 150);
   });
 
   dibujar();
